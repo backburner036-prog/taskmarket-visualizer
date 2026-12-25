@@ -60,3 +60,7 @@ The mark is Taskmarket's own, used per the kit for bounty entries.
 ## Licence
 
 MIT — see `LICENSE`.
+
+## Sponsors
+
+Sponsored by [Sandcovery](https://www.sandcovery.com).
