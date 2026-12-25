@@ -113,6 +113,9 @@ def main():
 
     # --- 30-day money flow (Tempo series; API returns the same series per chain) ---
     ts30 = data["chains"]["4217"]["timeSeries"]["30d"]
+    if isinstance(ts30, dict):
+        ts30 = list(ts30.values())
+    ts30 = [b for b in ts30 if isinstance(b, dict)]
     put_up_30 = sum(to_usd(b.get("rewardVolume", 0)) for b in ts30)
     paid_30 = sum(to_usd(b.get("paidVolume", 0)) for b in ts30)
     created_30 = sum(b.get("tasksCreated", 0) for b in ts30)
