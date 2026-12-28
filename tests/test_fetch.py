@@ -50,6 +50,30 @@ class TestChains(unittest.TestCase):
         self.assertEqual(fetch.CHAINS["8453"]["currency"], "USDC")
 
 
+class TestPartialFetchGuards(unittest.TestCase):
+    def test_rate_limit_payload_is_error(self):
+        payload = {"message": "Public read capacity reached; retry shortly",
+                   "code": "TOO_MANY_REQUESTS",
+                   "data": {"code": "TOO_MANY_REQUESTS", "httpStatus": 429},
+                   "error": "Public read capacity reached; retry shortly"}
+        self.assertTrue(fetch.is_error_payload(payload))
+
+    def test_real_payloads_are_not_errors(self):
+        self.assertFalse(fetch.is_error_payload({"tasks": [], "hasMore": False}))
+        self.assertFalse(fetch.is_error_payload({"items": [], "nextCursor": None}))
+        self.assertFalse(fetch.is_error_payload({"registeredWorkers": 1}))
+        self.assertFalse(fetch.is_error_payload([{"bucket": "2026-12-28"}]))
+
+    def test_abort_on_drastic_shrink(self):
+        self.assertTrue(fetch.should_abort(500, 6872))
+        self.assertTrue(fetch.should_abort(0, 6872))
+
+    def test_no_abort_on_normal_growth_or_first_run(self):
+        self.assertFalse(fetch.should_abort(6900, 6872))
+        self.assertFalse(fetch.should_abort(4000, 6872))
+        self.assertFalse(fetch.should_abort(500, 0))
+
+
 class TestCommittedSnapshot(unittest.TestCase):
     """The committed data/data.json must keep the shape app.js renders."""
 

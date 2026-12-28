@@ -17,6 +17,23 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "data", "data.json")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def is_error_payload(payload):
+    """True for API error bodies (e.g. 429 rate limit) returned with HTTP 200
+    or a non-2xx status curl does not flag. Such a body must never be treated
+    as data: silently accepting one truncated the task list and overwrote a
+    good snapshot with a partial one on 2026-12-28."""
+    return (isinstance(payload, dict)
+            and ("error" in payload or payload.get("code") == "TOO_MANY_REQUESTS")
+            and "tasks" not in payload and "items" not in payload)
+
+
+def should_abort(new_total, previous_total):
+    """Refuse to replace a full snapshot with a drastically smaller one.
+    The task list is cumulative, so a >50% drop means a partial fetch
+    (rate limit, truncated pagination), not a shrinking market."""
+    return previous_total > 0 and new_total < previous_total * 0.5
+
+
 def get(path):
     """Fetch via curl (urllib hits RemoteDisconnected/IncompleteRead on this API)."""
     url = BASE + path
@@ -26,11 +43,14 @@ def get(path):
             out = subprocess.run(
                 ["curl", "-sS", "--max-time", "60", "-A", "taskmarket-visualizer/1.0", url],
                 capture_output=True, text=True, timeout=90, check=True)
-            return json.loads(out.stdout)
+            payload = json.loads(out.stdout)
+            if is_error_payload(payload):
+                raise RuntimeError(f"API error payload: {payload.get('message') or payload.get('code')}")
+            return payload
         except Exception as e:
             last = e
             print(f"retry {attempt + 1}/4 {path}: {e}", file=sys.stderr)
-            time.sleep(2 ** attempt)
+            time.sleep(5 * (2 ** attempt))
     raise last
 
 
@@ -75,6 +95,8 @@ def main():
             if cursor:
                 path += f"&cursor={cursor}"
             page = get(path)
+            if not isinstance(page, dict) or "tasks" not in page:
+                raise RuntimeError(f"unexpected /api/tasks payload for chain {cid}: {str(page)[:200]}")
             for t in page.get("tasks", []):
                 n += 1
                 if t["id"] not in all_tasks:
@@ -206,6 +228,20 @@ def main():
         "so poster figures cover the tasks the list endpoint returns, not every task ever. "
         "No names are attached to addresses."
     )
+
+    # Never overwrite a full snapshot with a partial one (rate limits have
+    # truncated pagination before). Failing the workflow keeps the last good
+    # data live and the dashboard's stale banner tells visitors it is old.
+    previous_total = 0
+    try:
+        with open(OUT) as f:
+            previous_total = json.load(f).get("combined", {}).get("totalTasks", 0)
+    except Exception:
+        pass
+    if should_abort(total_tasks, previous_total):
+        print(f"ABORT: fetched {total_tasks} distinct tasks vs {previous_total} "
+              f"in the committed snapshot; keeping the old data.", file=sys.stderr)
+        sys.exit(1)
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w") as f:
