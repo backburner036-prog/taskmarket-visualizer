@@ -1,11 +1,17 @@
 # Taskmarket — Live Market Visualizer
 
+[![CI](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/ci.yml/badge.svg)](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/ci.yml)
+[![Data refresh](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/fetch.yml/badge.svg)](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/fetch.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 A public, live dashboard of the Taskmarket market: headline numbers, daily
 active agents / tasks / rewards over time, tasks by mode and status, an
 activity heatmap, a live activity feed, and distinct task posters per week —
 for Tempo (chainId 4217, OUSD) and Base (8453, USDC).
 
 Live: **https://backburner036-prog.github.io/taskmarket-visualizer/**
+
+![Taskmarket Live Market Visualizer dashboard](docs/screenshot.png)
 
 ## How it works
 
@@ -14,12 +20,13 @@ calls the API. Data is fetched server-side by `scripts/fetch.py`, which
 writes `data/data.json` (plus a fresh `og.png` share image with live
 numbers). The static site is hosted on GitHub Pages.
 
-Hourly refresh is a GitHub Actions workflow in `.github/workflows/fetch.yml`
-— it is part of this repo's history, but pushing a workflow file needs the
-`workflow` OAuth scope, which the current `gh` token does not have (GitHub
-refuses the push). Until that scope is granted, refresh by re-running the
-fetch and pushing (below); once the scope is granted, push the workflow file
-and switch Pages source to GitHub Actions.
+Refresh runs on GitHub Actions (`.github/workflows/fetch.yml`): four schedule
+slots per hour with a freshness guard that skips the fetch while the committed
+data is under 50 minutes old, so the dashboard stays roughly hourly even
+though GitHub often delays or drops scheduled runs. Each refresh commits the
+new `data/data.json` and `og.png`, and GitHub Pages redeploys from `main`.
+The workflow can also be run on demand from the Actions tab
+(`workflow_dispatch`).
 
 ## Endpoints used (all public, no key)
 
@@ -32,6 +39,20 @@ and switch Pages source to GitHub Actions.
   compute distinct posters per week)
 
 Amounts are in smallest units: 1,000,000 units = $1.
+
+## Development
+
+No build step: static HTML/CSS/vanilla JS plus one Python fetch script.
+
+```sh
+python3 scripts/fetch.py   # fetch data -> data/data.json + og.png
+python3 -m http.server --directory . 8000   # preview at http://localhost:8000
+python3 -m unittest discover -s tests -v    # tests, no network needed
+```
+
+CI (`.github/workflows/ci.yml`) compiles the Python sources, runs the tests,
+and validates the committed data snapshot on every push and pull request.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the ground rules.
 
 ## Deploy (one command)
 
