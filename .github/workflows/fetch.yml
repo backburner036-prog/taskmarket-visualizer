@@ -2,7 +2,11 @@ name: Fetch Taskmarket data (hourly)
 
 on:
   schedule:
-    - cron: "7 * * * *"  # hourly — re-registered 25 Nov 2026 (r40: 0 scheduled runs since creation, re-push per standing order)
+    # Four chances per hour: GitHub frequently delays/drops scheduled runs
+    # (observed gaps of 4-11.5h on a single hourly slot, Dec 2026). The
+    # freshness guard below skips the fetch when data is under 50 minutes
+    # old, so extra slots do not mean extra commits.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -17,13 +21,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Skip if data is already fresh
+        id: fresh
+        if: github.event_name == 'schedule'
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          skip = "false"
+          try:
+              fetched = json.load(open("data/data.json"))["fetchedAt"]
+              age_min = (datetime.now(timezone.utc) - datetime.fromisoformat(fetched.replace("Z", "+00:00"))).total_seconds() / 60
+              print(f"data age: {age_min:.1f} minutes")
+              if age_min < 50:
+                  skip = "true"
+          except Exception as exc:
+              print(f"freshness check failed ({exc}); fetching anyway")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"skip={skip}\n")
+          PY
       - uses: actions/setup-python@v5
+        if: steps.fresh.outputs.skip != 'true'
         with:
           python-version: "3.12"
       - run: pip install pillow
+        if: steps.fresh.outputs.skip != 'true'
       - name: Fetch data from api.taskmarket.dev
+        if: steps.fresh.outputs.skip != 'true'
         run: python3 scripts/fetch.py
       - name: Commit fresh data
+        if: steps.fresh.outputs.skip != 'true'
         run: |
           git config user.name "taskmarket-visualizer-bot"
           git config user.email "taskmarket-visualizer-bot@users.noreply.github.com"
