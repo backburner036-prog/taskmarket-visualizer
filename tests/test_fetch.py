@@ -104,17 +104,14 @@ class TestCommittedSnapshot(unittest.TestCase):
 
     def test_open_tasks_shape(self):
         # Dashboard search/filter/sort + CSV export read these fields.
-        # chainId arrived with the 100-row snapshot; older committed
-        # snapshots may not carry it yet, but when present it must be valid.
         rows = self.data["combined"]["newestOpen"]
-        self.assertGreater(len(rows), 0)
+        self.assertGreater(len(rows), 12)
         self.assertLessEqual(len(rows), 100)
         for row in rows:
-            for key in ("referenceCode", "title", "mode",
+            for key in ("referenceCode", "title", "mode", "chainId",
                         "rewardUsd", "createdAt", "requester"):
                 self.assertIn(key, row)
-            if "chainId" in row:
-                self.assertIn(row["chainId"], (4217, 8453))
+            self.assertIn(row["chainId"], (4217, 8453))
             self.assertGreaterEqual(row["rewardUsd"], 0)
 
     def test_numbers_are_not_negative(self):
