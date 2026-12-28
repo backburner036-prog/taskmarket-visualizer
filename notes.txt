@@ -28,21 +28,25 @@ Endpoints used (all public, no key, base https://api.taskmarket.dev)
 
 How and how often it refreshes
 -------------------------------
-GitHub Actions workflow .github/workflows/fetch.yml runs every hour
-(cron "7 * * * *") and on demand (workflow_dispatch). It runs
-`python3 scripts/fetch.py`, which fetches the endpoints above server-side
-(the API blocks cross-origin browser requests), writes data/data.json and a
-fresh og.png share image with live numbers, commits them, and redeploys via
-GitHub Pages. The page itself never calls the API. Data is cached at least
-60 seconds; the page shows a visible "Data as of" time (UTC).
+GitHub Actions workflow .github/workflows/fetch.yml runs on four schedule
+slots per hour (cron "7,22,37,52 * * * *") with a freshness guard that skips
+the fetch while the committed data is under 50 minutes old, and on demand
+(workflow_dispatch). The four slots exist because GitHub repeatedly delayed
+or dropped the single hourly slot (observed gaps of 4-11.5 hours, Dec 2026).
+It runs `python3 scripts/fetch.py`, which fetches the endpoints above
+server-side (the API blocks cross-origin browser requests), writes
+data/data.json and a fresh og.png share image with live numbers, commits
+them, and redeploys via GitHub Pages. The page itself never calls the API.
+Data is cached at least 60 seconds; the page shows a visible "Data as of"
+time (UTC) and warns when the snapshot is more than two hours old.
 
-STATUS 25 Nov 2026 ~02:30 WIB: the workflow file is written and tested
-locally, but the GitHub token currently has no `workflow` scope, so GitHub
-refuses any push containing it. The site is live on Pages (branch deploy)
-with data as of the fetch shown on the page itself ("Data as of"). To activate
-hourly refresh: grant the `workflow` scope (`gh auth refresh -s workflow`,
-needs the account owner to approve in a browser), then push
-.github/workflows/fetch.yml and switch Pages source to GitHub Actions.
+Rate-limit guard (29 Dec 2026): the API can answer HTTP 429 ("Public read
+capacity reached"). Error payloads are detected and retried, and the fetch
+aborts without writing if the fetched task count drops below half of the
+committed snapshot, so a partial fetch never overwrites full data.
+
+STATUS 29 Dec 2026: live on GitHub Pages (branch deploy from main), refresh
+workflow active, CI on every push/PR, v1.0.0 tagged. See CHANGELOG.md.
 
 Deploy command (one command)
 ----------------------------

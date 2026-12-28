@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://backburner036-prog.github.io/taskmarket-visualizer/sitemap.xml

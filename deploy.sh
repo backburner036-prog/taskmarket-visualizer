@@ -14,4 +14,4 @@ git push -u origin main
 gh api repos/backburner036-prog/taskmarket-visualizer/pages -X POST \
   -f 'source[branch]=main' -f 'source[path]=/' 2>/dev/null || echo "Pages already enabled (or enable it in repo Settings > Pages, source: Deploy from a branch, main)."
 echo "Live URL: https://backburner036-prog.github.io/taskmarket-visualizer/"
-echo "NOTE: hourly auto-refresh needs the gh token to have the 'workflow' scope before .github/workflows/fetch.yml can be pushed (gh auth refresh -s workflow)."
+echo "Hourly auto-refresh runs via .github/workflows/fetch.yml (four schedule slots per hour with a freshness guard)."
