@@ -1,5 +1,6 @@
 /* Taskmarket live market visualizer — reads only data/data.json (fetched server-side hourly). */
 let DATA = null, chain = "4217", rangeSel = "30d", metricSel = "activeAgents";
+let openQuery = "", openMode = "", openSort = "newest";
 const $ = s => document.querySelector(s);
 const fmt = n => (n == null ? "—" : Number(n).toLocaleString("en-US"));
 const money = n => "$" + fmt(Math.round(n));
@@ -26,6 +27,15 @@ function renderAll() {
   const d = DATA, c = d.combined;
   const asof = new Date(d.fetchedAt);
   $("#asof").textContent = asof.toUTCString().replace("GMT", "UTC");
+  const ageHours = (Date.now() - asof.getTime()) / 3600000;
+  const banner = $("#stale-banner");
+  if (ageHours > 2) {
+    banner.hidden = false;
+    banner.textContent = `Heads up: this snapshot is ${ageHours < 48 ? Math.floor(ageHours) + " hours" : Math.floor(ageHours / 24) + " days"} old. The hourly refresh may be delayed — treat the numbers below as history, not the current market.`;
+  } else {
+    banner.hidden = true;
+    banner.textContent = "";
+  }
   // chain comparison strip
   for (const cid of ["4217", "8453"]) {
     const s = d.chains[cid].marketStats;
@@ -187,10 +197,82 @@ function renderFeed() {
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 
+function filteredOpen() {
+  const q = openQuery.trim().toLowerCase();
+  const rows = (DATA.combined.newestOpen || []).filter(t =>
+    (!openMode || t.mode === openMode) &&
+    (!q || (t.title || "").toLowerCase().includes(q) ||
+      (t.referenceCode || "").toLowerCase().includes(q)));
+  const by = {
+    "newest": (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+    "oldest": (a, b) => new Date(a.createdAt) - new Date(b.createdAt),
+    "reward-desc": (a, b) => (b.rewardUsd || 0) - (a.rewardUsd || 0),
+    "reward-asc": (a, b) => (a.rewardUsd || 0) - (b.rewardUsd || 0),
+  };
+  return rows.sort(by[openSort] || by.newest);
+}
+
 function renderOpen() {
-  $("#open-tasks tbody").innerHTML = DATA.combined.newestOpen.map(t => `
+  const all = DATA.combined.newestOpen || [];
+  const modeSel = $("#open-mode");
+  const modes = [...new Set(all.map(t => t.mode).filter(Boolean))].sort();
+  const current = modeSel.value;
+  modeSel.innerHTML = `<option value="">All modes</option>` +
+    modes.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+  modeSel.value = modes.includes(current) ? current : "";
+  openMode = modeSel.value;
+  const rows = filteredOpen();
+  $("#open-count").textContent = rows.length === all.length
+    ? `Showing all ${fmt(all.length)} open tasks from the last fetch.`
+    : `Showing ${fmt(rows.length)} of ${fmt(all.length)} open tasks.`;
+  $("#open-tasks tbody").innerHTML = rows.map(t => `
     <tr><td><span class="mono">${esc(t.referenceCode || "")}</span><br>${esc(t.title)}</td>
-    <td>${esc(t.mode || "")}</td><td>${money(t.rewardUsd)}</td><td>${rel(t.createdAt)}</td></tr>`).join("");
+    <td>${esc(t.mode || "")}</td><td>${t.chainId === 8453 ? "Base" : t.chainId === 4217 ? "Tempo" : esc(t.chainId || "—")}</td>
+    <td>${money(t.rewardUsd)}</td><td>${rel(t.createdAt)}</td></tr>`).join("")
+    || `<tr><td colspan="5">No open tasks match this search.</td></tr>`;
+}
+
+function csvCell(v) {
+  const s = String(v == null ? "" : v);
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function downloadCsv(filename, rows) {
+  const blob = new Blob([rows.map(r => r.map(csvCell).join(",")).join("\n") + "\n"],
+    { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function exportOpenCsv() {
+  const rows = [["referenceCode", "title", "mode", "chainId", "rewardUsd", "createdAt", "requester"]];
+  for (const t of filteredOpen())
+    rows.push([t.referenceCode, t.title, t.mode, t.chainId, t.rewardUsd, t.createdAt, t.requester]);
+  downloadCsv("taskmarket-open-tasks.csv", rows);
+}
+
+function exportSummaryCsv() {
+  const c = DATA.combined;
+  const rows = [["metric", "value"], ["fetchedAt", DATA.fetchedAt], ["source", DATA.source]];
+  for (const cid of ["4217", "8453"]) {
+    const ch = DATA.chains[cid];
+    for (const [k, v] of Object.entries(ch.marketStats || {}))
+      rows.push([`${ch.name} ${k}`, v]);
+  }
+  for (const k of ["totalTasks", "distinctPosters", "top1Share", "top10Share",
+                   "oneTaskPosters", "completed", "died", "decided",
+                   "diedShareOfDecided", "putUp30d", "paid30d", "payoutRatio30d",
+                   "created30d", "completed30d", "settlements30d", "activeAgents7d",
+                   "busiestDay", "busiestHourUtc"])
+    rows.push([k, c[k]]);
+  for (const [k, v] of Object.entries(c.status || {})) rows.push([`status ${k}`, v]);
+  for (const [k, v] of Object.entries(c.mode || {})) rows.push([`mode ${k}`, v]);
+  downloadCsv("taskmarket-summary.csv", rows);
 }
 
 function renderInsights() {
@@ -216,5 +298,10 @@ document.querySelectorAll("#metric-seg button").forEach(b => b.addEventListener(
   document.querySelectorAll("#metric-seg button").forEach(x => x.classList.remove("on"));
   b.classList.add("on"); metricSel = b.dataset.metric; renderChart();
 }));
+$("#open-search").addEventListener("input", e => { openQuery = e.target.value; if (DATA) renderOpen(); });
+$("#open-mode").addEventListener("change", e => { openMode = e.target.value; if (DATA) renderOpen(); });
+$("#open-sort").addEventListener("change", e => { openSort = e.target.value; if (DATA) renderOpen(); });
+$("#export-open").addEventListener("click", () => { if (DATA) exportOpenCsv(); });
+$("#export-summary").addEventListener("click", () => { if (DATA) exportSummaryCsv(); });
 window.addEventListener("resize", () => { if (DATA) { renderChart(); renderPosters(); } });
 load().catch(e => { document.body.insertAdjacentHTML("beforeend", `<p style="padding:20px">Data failed to load: ${esc(e.message)}</p>`); });

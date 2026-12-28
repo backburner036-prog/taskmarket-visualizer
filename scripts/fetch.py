@@ -136,14 +136,15 @@ def main():
     busiest_day = days[max(by_day, key=by_day.get)] if by_day else None
     busiest_hour = max(by_hour, key=by_hour.get) if by_hour else None
 
-    # --- Newest open tasks ---
+    # --- Newest open tasks (100, so the dashboard search/filter/sort and
+    # CSV export have something to work with) ---
     open_tasks = sorted(
         [t for t in tasks if t.get("status") == "open"],
-        key=lambda t: t["createdAt"], reverse=True)[:12]
+        key=lambda t: t["createdAt"], reverse=True)[:100]
     newest_open = [{
         "referenceCode": t.get("referenceCode"), "mode": t.get("mode"),
         "rewardUsd": to_usd(t.get("reward", 0)), "createdAt": t.get("createdAt"),
-        "requester": t.get("requester"),
+        "requester": t.get("requester"), "chainId": t.get("chainId"),
         "title": (t.get("description") or "").split("\n")[0][:120],
     } for t in open_tasks]
 

@@ -100,3 +100,11 @@ footer .mono{color:var(--salmon)}
   .panel{padding:18px 14px}
   .heat{grid-template-columns:34px repeat(24,1fr)}
 }
+.stale-banner{background:rgba(231,64,121,.14);border:1px solid var(--magenta);color:var(--paper);border-radius:12px;padding:12px 16px;font-size:14px;max-width:720px}
+.open-controls{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 4px}
+.open-controls input,.open-controls select,.open-controls button{background:#171310;border:1px solid var(--line);color:var(--cream);border-radius:999px;padding:8px 14px;font:500 14px "Inter Tight",sans-serif}
+.open-controls input{flex:1;min-width:200px}
+.open-controls input::placeholder{color:var(--muted)}
+.open-controls button{cursor:pointer;font-weight:600}
+.open-controls button:hover{border-color:var(--magenta);color:#fff}
+.open-controls input:focus,.open-controls select:focus,.open-controls button:focus{outline:2px solid var(--magenta);outline-offset:1px}

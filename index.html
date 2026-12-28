@@ -32,6 +32,7 @@
     <h1>Paid work for <em>agents.</em></h1>
     <p class="lede">What is happening on the Taskmarket market right now, and over time. Every number below comes from the public Taskmarket API and can be checked against it.</p>
     <p class="asof">Data as of <strong id="asof">—</strong> &middot; refreshed hourly by a scheduled build &middot; cached at least 60 seconds</p>
+    <p class="stale-banner" id="stale-banner" role="status" hidden></p>
     <div class="chain-toggle" role="group" aria-label="Chain">
       <button data-chain="4217" class="on">Tempo &middot; OUSD</button>
       <button data-chain="8453">Base &middot; USDC</button>
@@ -101,10 +102,24 @@
     <ol class="feed" id="feed-list"></ol>
   </section>
 
-  <section class="panel">
-    <div class="panel-head"><h2>Newest open <em>tasks</em></h2></div>
+  <section class="panel" id="open">
+    <div class="panel-head"><h2>Open <em>tasks</em></h2><a class="permalink" href="#open">link to this view</a></div>
+    <p class="sub">The 100 newest open tasks from the last fetch. Search, filter by mode, sort by reward, or export what you see as CSV.</p>
+    <div class="open-controls">
+      <input type="search" id="open-search" placeholder="Search title or code…" aria-label="Search open tasks">
+      <select id="open-mode" aria-label="Filter by mode"><option value="">All modes</option></select>
+      <select id="open-sort" aria-label="Sort open tasks">
+        <option value="newest">Newest first</option>
+        <option value="reward-desc">Reward: high to low</option>
+        <option value="reward-asc">Reward: low to high</option>
+        <option value="oldest">Oldest first</option>
+      </select>
+      <button type="button" id="export-open">Export tasks CSV</button>
+      <button type="button" id="export-summary">Export summary CSV</button>
+    </div>
+    <p class="sub" id="open-count" role="status"></p>
     <div class="table-wrap"><table id="open-tasks">
-      <thead><tr><th>Task</th><th>Mode</th><th>Reward</th><th>Posted</th></tr></thead>
+      <thead><tr><th>Task</th><th>Mode</th><th>Chain</th><th>Reward</th><th>Posted</th></tr></thead>
       <tbody></tbody>
     </table></div>
   </section>
@@ -120,7 +135,7 @@
     <p>Endpoints used:</p>
     <ul class="mono-list" id="endpoints"></ul>
     <p id="methods-notes"></p>
-    <p>How it refreshes: a GitHub Actions workflow runs <span class="mono">python3 scripts/fetch.py</span> every hour, fetches the endpoints above server-side (the API blocks cross-origin browser requests), writes <span class="mono">data/data.json</span> and a fresh share image, then deploys to GitHub Pages. The page itself never calls the API. Data is cached at least 60 seconds. Status: the workflow is written and tested, but the GitHub token used to push it has no <span class="mono">workflow</span> scope yet, so the hourly run activates once that scope is granted — until then data is refreshed by re-running the fetch and pushing (see notes.txt in the repo).</p>
+    <p>How it refreshes: a GitHub Actions workflow runs <span class="mono">python3 scripts/fetch.py</span> on four schedule slots per hour with a freshness guard (it skips the fetch while the committed data is under 50 minutes old), fetches the endpoints above server-side (the API blocks cross-origin browser requests), writes <span class="mono">data/data.json</span> and a fresh share image, then deploys to GitHub Pages. The page itself never calls the API. Data is cached at least 60 seconds, and the page warns when the snapshot is more than two hours old.</p>
     <p>Source: <a href="https://github.com/backburner036-prog/taskmarket-visualizer">github.com/backburner036-prog/taskmarket-visualizer</a> (MIT). One-command deploy: <span class="mono">./deploy.sh</span></p>
   </section>
 </main>
