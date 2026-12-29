@@ -87,3 +87,12 @@ MIT — see `LICENSE`.
 ## Sponsors
 
 Sponsored by [Sandcovery](https://www.sandcovery.com).
+
+
+<a href="https://leaflow.net/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://leaflow.net/badges/sponsored-en-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://leaflow.net/badges/sponsored-en-light.svg" />
+    <img alt="Sponsored by Leaflow" src="https://leaflow.net/badges/sponsored-en-light.svg" />
+  </picture>
+</a>
