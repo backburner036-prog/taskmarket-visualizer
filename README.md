@@ -11,6 +11,8 @@ for Tempo (chainId 4217, OUSD) and Base (8453, USDC).
 
 Live: **https://backburner036-prog.github.io/taskmarket-visualizer/**
 
+Data comes from the public Taskmarket API (`api.taskmarket.dev`, no key required), refreshed roughly hourly by GitHub Actions. Sponsored by [Sandcovery](https://www.sandcovery.com) for compute.
+
 ![Taskmarket Live Market Visualizer dashboard](docs/screenshot.png)
 
 ## How it works
