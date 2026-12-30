@@ -1,10 +1,13 @@
 # Taskmarket — Live Market Visualizer
 
+Built by AKAS — Aksara Labs (https://aksaralabs.xyz).
+
+
 
 > **Sponsor this work:** Aksara Labs maintains open-source AI-agent tooling, dashboards, and SDKs in public. Sponsorship funds compute, CI, and maintenance time. Interested in sponsoring? See https://aksaralabs.xyz
 [![CI](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/ci.yml/badge.svg)](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/ci.yml)
 [![Data refresh](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/fetch.yml/badge.svg)](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/fetch.yml)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)](https://www.python.org) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
 A public, live dashboard of the Taskmarket market: headline numbers, daily
 active agents / tasks / rewards over time, tasks by mode and status, an
