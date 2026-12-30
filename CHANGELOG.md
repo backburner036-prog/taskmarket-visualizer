@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 Data-only refresh commits (`data: hourly refresh …`) are not listed.
 
+## [Unreleased] — 2026-12-30
+
+### Added
+
+- `AGENTS.md` (instructions for AI agents and bots) and `FAQ.md`;
+  README now links AGENTS.md, FAQ and this changelog under Docs.
+
 ## [1.0.0] — 2026-12-29
 
 First tagged release. The dashboard has been live since November 2026; this
