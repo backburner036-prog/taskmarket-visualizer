@@ -27,5 +27,11 @@ http://localhost:8000. Tests: `python3 -m unittest discover -s tests -v`.
 **What licence?**
 MIT. Use it, copy it, modify it — keep the copyright and licence notice.
 
+**Does the page track visitors?**
+The live page uses Sentry for error monitoring and PostHog for basic
+web analytics, with session replay disabled and autocapture off. It
+collects pageviews and error reports, not wallet or login data — the
+dashboard has no login.
+
 **Who sponsors it?**
 Sandcovery sponsors the compute; see the Sponsors section in the README.
