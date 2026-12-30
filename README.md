@@ -103,3 +103,5 @@ Sponsored by [Sandcovery](https://www.sandcovery.com).
     <img alt="Sponsored by Leaflow" src="https://leaflow.net/badges/sponsored-en-light.svg" />
   </picture>
 </a>
+
+**Docs:** [Troubleshooting](docs/TROUBLESHOOTING.md)
