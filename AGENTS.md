@@ -54,3 +54,10 @@ of them exactly as they are.
 - Run the tests above and make sure CI would pass.
 - Scan your diff for secrets (keys, tokens, passwords, private data).
 - Keep changes small and describe what you verified, not just what you edited.
+
+## Analytics guardrails
+- The dashboard loads Sentry (errors) and PostHog (page views, session
+  recording disabled, autocapture off). Keep it that way: never enable
+  session replay or autocapture, and never send visitor data anywhere else.
+- Public DSN/project keys in `index.html` are public by design; real
+  secrets still never enter this repo.
