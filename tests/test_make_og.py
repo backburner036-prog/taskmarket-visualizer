@@ -34,7 +34,9 @@ class TestFontDir(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o700)
 
     def test_font_dir_is_stable_within_a_process(self):
-        self.assertEqual(make_og.font_dir(), make_og.font_dir())
+        first = make_og.font_dir()
+        second = make_og.font_dir()
+        self.assertEqual(first, second)
 
 
 if __name__ == "__main__":
