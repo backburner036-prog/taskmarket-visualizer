@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Render og.png (1200x630) from the fetched data — brand kit colours, live numbers."""
+import atexit
 import os
+import shutil
 import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
@@ -17,6 +19,7 @@ def font_dir():
     global _TMP
     if _TMP is None:
         _TMP = tempfile.mkdtemp(prefix="tm-fonts-")
+        atexit.register(shutil.rmtree, _TMP, ignore_errors=True)
     return _TMP
 
 
