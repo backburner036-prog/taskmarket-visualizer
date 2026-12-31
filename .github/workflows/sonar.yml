@@ -14,9 +14,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-python@v7
+        if: env.SONAR_TOKEN != ''
+        with:
+          python-version: "3.12"
+      - name: Run tests with coverage
+        if: env.SONAR_TOKEN != ''
+        run: |
+          python3 -m pip install coverage
+          coverage run --source=scripts -m unittest discover -s tests
+          coverage xml -o coverage.xml
       - name: SonarQube Cloud scan
         if: env.SONAR_TOKEN != '' && github.event_name == 'pull_request'
         uses: SonarSource/sonarqube-scan-action@v6
+        with:
+          args: >
+            -Dsonar.python.coverage.reportPaths=coverage.xml
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       - name: SonarQube Cloud scan (main branch)
@@ -25,5 +38,6 @@ jobs:
         with:
           args: >
             -Dsonar.branch.name=master
+            -Dsonar.python.coverage.reportPaths=coverage.xml
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

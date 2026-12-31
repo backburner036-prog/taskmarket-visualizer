@@ -9,6 +9,7 @@ import stat
 import sys
 import types
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -37,6 +38,33 @@ class TestFontDir(unittest.TestCase):
         first = make_og.font_dir()
         second = make_og.font_dir()
         self.assertEqual(first, second)
+
+    def test_font_falls_back_when_file_is_missing(self):
+        # With the Pillow stub, provide the two entry points font() uses.
+        image_font = make_og.ImageFont
+        if not hasattr(image_font, "truetype"):
+            def _missing(path, size):
+                raise OSError(path)
+            image_font.truetype = _missing
+            image_font.load_default = lambda: "default-font"
+        self.assertIsNotNone(make_og.font("NoSuchFont.ttf", 12))
+
+    def test_ensure_fonts_downloads_into_the_private_dir(self):
+        def fake_retrieve(url, filename):
+            with open(filename, "wb") as fh:
+                fh.write(b"font-bytes")
+            return filename, None
+
+        with mock.patch("urllib.request.urlretrieve",
+                        side_effect=fake_retrieve):
+            make_og.ensure_fonts()
+        for name in ("InstrumentSerif-Regular.ttf",
+                     "InstrumentSerif-Italic.ttf",
+                     "InterTight-Variable.ttf",
+                     "DepartureMono-Regular.otf"):
+            self.assertTrue(
+                os.path.exists(os.path.join(make_og.font_dir(), name)),
+                name)
 
 
 if __name__ == "__main__":
