@@ -1,14 +1,30 @@
 #!/usr/bin/env python3
 """Render og.png (1200x630) from the fetched data — brand kit colours, live numbers."""
+import atexit
 import os
+import shutil
+import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TMP = "/tmp/tm-fonts"
+_TMP = None
+
+
+def font_dir():
+    """Private per-process font cache (mkdtemp creates it mode 0700).
+
+    A fixed path under a publicly writable directory would let another
+    local user pre-create or symlink it and feed us attacker-chosen font
+    files (Sonar python:S5443)."""
+    global _TMP
+    if _TMP is None:
+        _TMP = tempfile.mkdtemp(prefix="tm-fonts-")
+        atexit.register(shutil.rmtree, _TMP, ignore_errors=True)
+    return _TMP
 
 
 def font(name, size):
-    for p in (os.path.join(TMP, name),
+    for p in (os.path.join(font_dir(), name),
               os.path.join(ROOT, "fonts", name.replace(".ttf", ".woff2"))):
         try:
             return ImageFont.truetype(p, size)
@@ -18,12 +34,12 @@ def font(name, size):
 
 
 def ensure_fonts():
-    os.makedirs(TMP, exist_ok=True)
+    tmp = font_dir()
     import urllib.request
     base = "https://gist.githubusercontent.com/ponderingdemocritus/05b7371bb286ab09c9f3f26bc2af9636/raw/"
     for f in ("InstrumentSerif-Regular.ttf", "InstrumentSerif-Italic.ttf",
               "InterTight-Variable.ttf", "DepartureMono-Regular.otf"):
-        p = os.path.join(TMP, f)
+        p = os.path.join(tmp, f)
         if not os.path.exists(p):
             urllib.request.urlretrieve(base + f, p)
 
