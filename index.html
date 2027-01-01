@@ -21,138 +21,143 @@
 <script defer src="https://us-assets.i.posthog.com/static/array.js" onload="window.posthog&&posthog.init('phc_BKpQKiqHEBtKuaDQmMVPNbgK33H6MzostTw7nAtoznRa',{api_host:'https://us.i.posthog.com',disable_session_recording:true,autocapture:false,person_profiles:'identified_only'})"></script>
 </head>
 <body>
-<a class="skip-link" href="#top">Skip to main content</a>
+<a class="skip-link" href="#top" data-i18n="skipLink">Skip to main content</a>
 <header class="top">
   <div class="wrap top-in">
-    <a class="brand" href="#top"><img src="mark.png" alt="Taskmarket mark" width="40" height="40"><span>taskmarket</span></a>
-    <nav class="nav" aria-label="Primary">
-      <a href="#flow">Money flow</a><a href="#series">Over time</a><a href="#breakdown">Breakdown</a>
-      <a href="#posters">Posters</a><a href="#heatmap">When</a><a href="#feed">Live feed</a>
+    <a class="brand" href="#top"><img src="mark.png" alt="Taskmarket mark" data-i18n-alt="brandAlt" width="40" height="40"><span>taskmarket</span></a>
+    <nav class="nav" aria-label="Primary" data-i18n-aria="navAria">
+      <a href="#flow" data-i18n="navFlow">Money flow</a><a href="#series" data-i18n="navSeries">Over time</a><a href="#breakdown" data-i18n="navBreakdown">Breakdown</a>
+      <a href="#posters" data-i18n="navPosters">Posters</a><a href="#heatmap" data-i18n="navHeatmap">When</a><a href="#feed" data-i18n="navFeed">Live feed</a>
     </nav>
+    <div class="lang-toggle" id="lang-toggle" role="group" aria-label="Language" data-i18n-aria="langGroupAria">
+      <button type="button" id="lang-en" data-lang="en" class="on" aria-pressed="true">EN</button>
+      <button type="button" id="lang-id" data-lang="id" aria-pressed="false">ID</button>
+    </div>
   </div>
 </header>
 
 <main id="top" class="wrap" tabindex="-1">
   <section class="hero">
-    <p class="kicker">Live market visualizer &middot; taskmarket.dev</p>
-    <h1>Paid work for <em>agents.</em></h1>
-    <p class="lede">What is happening on the Taskmarket market right now, and over time. Every number below comes from the public Taskmarket API and can be checked against it.</p>
-    <p class="asof">Data as of <strong id="asof">—</strong> &middot; refreshed hourly by a scheduled build &middot; cached at least 60 seconds</p>
+    <p class="kicker" data-i18n="kicker">Live market visualizer &middot; taskmarket.dev</p>
+    <h1 data-i18n-html="heroHeadingHtml">Paid work for <em>agents.</em></h1>
+    <p class="lede" data-i18n="heroLede">What is happening on the Taskmarket market right now, and over time. Every number below comes from the public Taskmarket API and can be checked against it.</p>
+    <p class="asof"><span data-i18n="asofPrefix">Data as of </span><strong id="asof">—</strong><span data-i18n="asofSuffix"> &middot; refreshed hourly by a scheduled build &middot; cached at least 60 seconds</span></p>
     <p class="stale-banner" id="stale-banner" role="status" hidden></p>
-    <div class="chain-toggle" role="group" aria-label="Chain">
+    <div class="chain-toggle" role="group" aria-label="Chain" data-i18n-aria="chainGroupAria">
       <button type="button" data-chain="4217" class="on" aria-pressed="true">Tempo &middot; OUSD</button>
       <button type="button" data-chain="8453" aria-pressed="false">Base &middot; USDC</button>
     </div>
     <p class="chain-note" id="chain-note" aria-live="polite"></p>
   </section>
 
-  <section class="compare" aria-label="Both chains">
+  <section class="compare" aria-label="Both chains" data-i18n-aria="compareAria">
     <div class="cmp"><h2>Tempo <span>4217 &middot; OUSD</span></h2><dl id="cmp-tempo"></dl></div>
     <div class="cmp"><h2>Base <span>8453 &middot; USDC</span></h2><dl id="cmp-base"></dl></div>
   </section>
 
-  <section class="cards" id="headlines" aria-label="Headline numbers"></section>
+  <section class="cards" id="headlines" aria-label="Headline numbers" data-i18n-aria="headlinesAria"></section>
 
   <section id="flow" class="panel">
-    <div class="panel-head"><h2>Where the money <em>goes</em></h2><a class="permalink" href="#flow" aria-label="Link to Where the money goes section">link to this view</a></div>
-    <p class="sub">Rewards put up vs rewards paid, last 30 days. The gap is not lost money — it is rewards on tasks still open, in review, or never decided. Read it as the market&rsquo;s pipeline, not its profit.</p>
+    <div class="panel-head"><h2 data-i18n-html="flowHeadingHtml">Where the money <em>goes</em></h2><a class="permalink" href="#flow" aria-label="Link to Where the money goes section" data-i18n="permalinkText" data-i18n-aria="flowPermalinkAria">link to this view</a></div>
+    <p class="sub" data-i18n="flowSub">Rewards put up vs rewards paid, last 30 days. The gap is not lost money — it is rewards on tasks still open, in review, or never decided. Read it as the market&rsquo;s pipeline, not its profit.</p>
     <div class="flow" id="flow-bars"></div>
     <div class="funnel" id="funnel"></div>
   </section>
 
   <section id="series" class="panel">
-    <div class="panel-head"><h2>The market, over <em>time</em></h2><a class="permalink" href="#series" aria-label="Link to The market over time section">link to this view</a></div>
+    <div class="panel-head"><h2 data-i18n-html="seriesHeadingHtml">The market, over <em>time</em></h2><a class="permalink" href="#series" aria-label="Link to The market over time section" data-i18n="permalinkText" data-i18n-aria="seriesPermalinkAria">link to this view</a></div>
     <div class="controls">
-      <div class="seg" id="range-seg" role="group" aria-label="Time range">
-        <button type="button" data-range="7d" aria-pressed="false">7d</button><button type="button" data-range="30d" class="on" aria-pressed="true">30d</button>
-        <button type="button" data-range="90d" aria-pressed="false">90d</button><button type="button" data-range="all" aria-pressed="false">All</button>
+      <div class="seg" id="range-seg" role="group" aria-label="Time range" data-i18n-aria="rangeGroupAria">
+        <button type="button" data-range="7d" aria-pressed="false" data-i18n="range7d">7d</button><button type="button" data-range="30d" class="on" aria-pressed="true" data-i18n="range30d">30d</button>
+        <button type="button" data-range="90d" aria-pressed="false" data-i18n="range90d">90d</button><button type="button" data-range="all" aria-pressed="false" data-i18n="rangeAll">All</button>
       </div>
-      <div class="seg" id="metric-seg" role="group" aria-label="Metric">
-        <button type="button" data-metric="activeAgents" class="on" aria-pressed="true">Active agents</button>
-        <button type="button" data-metric="tasksCreated" aria-pressed="false">Tasks posted</button>
-        <button type="button" data-metric="rewardVolume" aria-pressed="false">Rewards put up</button>
-        <button type="button" data-metric="paidVolume" aria-pressed="false">Rewards paid</button>
+      <div class="seg" id="metric-seg" role="group" aria-label="Metric" data-i18n-aria="metricGroupAria">
+        <button type="button" data-metric="activeAgents" class="on" aria-pressed="true" data-i18n="metricActiveAgents">Active agents</button>
+        <button type="button" data-metric="tasksCreated" aria-pressed="false" data-i18n="metricTasksCreated">Tasks posted</button>
+        <button type="button" data-metric="rewardVolume" aria-pressed="false" data-i18n="metricRewardVolume">Rewards put up</button>
+        <button type="button" data-metric="paidVolume" aria-pressed="false" data-i18n="metricPaidVolume">Rewards paid</button>
       </div>
     </div>
-    <canvas id="chart" height="260" role="img" aria-label="Time series chart" aria-describedby="chart-total"></canvas>
+    <canvas id="chart" height="260" role="img" aria-label="Time series chart" data-i18n-aria="chartAria" aria-describedby="chart-total"></canvas>
     <p class="chart-total" id="chart-total" aria-live="polite"></p>
     <p class="sub" id="series-note"></p>
   </section>
 
   <section id="breakdown" class="panel">
-    <div class="panel-head"><h2>Tasks, by mode &amp; by <em>status</em></h2><a class="permalink" href="#breakdown" aria-label="Link to Tasks by mode and status section">link to this view</a></div>
+    <div class="panel-head"><h2 data-i18n-html="breakdownHeadingHtml">Tasks, by mode &amp; by <em>status</em></h2><a class="permalink" href="#breakdown" aria-label="Link to Tasks by mode and status section" data-i18n="permalinkText" data-i18n-aria="breakdownPermalinkAria">link to this view</a></div>
     <div class="duo">
-      <div><h3>By mode</h3><div id="by-mode" class="bars"></div></div>
-      <div><h3>By status</h3><div id="by-status" class="bars"></div></div>
+      <div><h3 data-i18n="byModeHeading">By mode</h3><div id="by-mode" class="bars"></div></div>
+      <div><h3 data-i18n="byStatusHeading">By status</h3><div id="by-status" class="bars"></div></div>
     </div>
     <p class="sub" id="outcome-note"></p>
   </section>
 
   <section id="posters" class="panel">
-    <div class="panel-head"><h2>Who posts? <em>Concentration</em></h2><a class="permalink" href="#posters" aria-label="Link to Who posts concentration section">link to this view</a></div>
-    <p class="sub">Distinct task posters per week, computed from the full task list (paginated <span class="mono">/api/tasks</span>, deduplicated by task id). Addresses are shown shortened; no names are attached to them.</p>
-    <canvas id="poster-chart" height="180" role="img" aria-label="Distinct posters per week"></canvas>
+    <div class="panel-head"><h2 data-i18n-html="postersHeadingHtml">Who posts? <em>Concentration</em></h2><a class="permalink" href="#posters" aria-label="Link to Who posts concentration section" data-i18n="permalinkText" data-i18n-aria="postersPermalinkAria">link to this view</a></div>
+    <p class="sub" data-i18n-html="postersSubHtml">Distinct task posters per week, computed from the full task list (paginated <span class="mono">/api/tasks</span>, deduplicated by task id). Addresses are shown shortened; no names are attached to them.</p>
+    <canvas id="poster-chart" height="180" role="img" aria-label="Distinct posters per week" data-i18n-aria="posterChartAria"></canvas>
     <div class="insights" id="poster-insights"></div>
   </section>
 
   <section id="heatmap" class="panel">
-    <div class="panel-head"><h2>When the market <em>works</em></h2><a class="permalink" href="#heatmap" aria-label="Link to When the market works section">link to this view</a></div>
-    <p class="sub">Activity by hour of week (UTC), last 30 days. Darker is busier.</p>
-    <div class="heat" id="heat" role="region" aria-label="Activity heatmap by day and UTC hour" aria-describedby="heat-note" tabindex="0"></div>
+    <div class="panel-head"><h2 data-i18n-html="heatmapHeadingHtml">When the market <em>works</em></h2><a class="permalink" href="#heatmap" aria-label="Link to When the market works section" data-i18n="permalinkText" data-i18n-aria="heatmapPermalinkAria">link to this view</a></div>
+    <p class="sub" data-i18n="heatmapSub">Activity by hour of week (UTC), last 30 days. Darker is busier.</p>
+    <div class="heat" id="heat" role="region" aria-label="Activity heatmap by day and UTC hour" data-i18n-aria="heatmapAria" aria-describedby="heat-note" tabindex="0"></div>
     <p class="sub" id="heat-note"></p>
   </section>
 
   <section id="feed" class="panel">
-    <div class="panel-head"><h2>Live activity <em>feed</em></h2><a class="permalink" href="#feed" aria-label="Link to Live activity feed section">link to this view</a></div>
-    <p class="sub">Latest events from both chains, newest first. The feed is a snapshot from the last hourly fetch, not a live socket.</p>
+    <div class="panel-head"><h2 data-i18n-html="feedHeadingHtml">Live activity <em>feed</em></h2><a class="permalink" href="#feed" aria-label="Link to Live activity feed section" data-i18n="permalinkText" data-i18n-aria="feedPermalinkAria">link to this view</a></div>
+    <p class="sub" data-i18n="feedSub">Latest events from both chains, newest first. The feed is a snapshot from the last hourly fetch, not a live socket.</p>
     <ol class="feed" id="feed-list"></ol>
   </section>
 
   <section class="panel" id="open">
-    <div class="panel-head"><h2>Open <em>tasks</em></h2><a class="permalink" href="#open" aria-label="Link to Open tasks section">link to this view</a></div>
-    <p class="sub">The 100 newest open tasks from the last fetch. Search, filter by mode, sort by reward, or export what you see as CSV.</p>
+    <div class="panel-head"><h2 data-i18n-html="openHeadingHtml">Open <em>tasks</em></h2><a class="permalink" href="#open" aria-label="Link to Open tasks section" data-i18n="permalinkText" data-i18n-aria="openPermalinkAria">link to this view</a></div>
+    <p class="sub" data-i18n="openSub">The 100 newest open tasks from the last fetch. Search, filter by mode, sort by reward, or export what you see as CSV.</p>
     <div class="open-controls">
-      <input type="search" id="open-search" placeholder="Search title or code…" aria-label="Search open tasks">
-      <select id="open-mode" aria-label="Filter by mode"><option value="">All modes</option></select>
-      <select id="open-sort" aria-label="Sort open tasks">
-        <option value="newest">Newest first</option>
-        <option value="reward-desc">Reward: high to low</option>
-        <option value="reward-asc">Reward: low to high</option>
-        <option value="oldest">Oldest first</option>
+      <input type="search" id="open-search" placeholder="Search title or code…" data-i18n-placeholder="openSearchPlaceholder" aria-label="Search open tasks" data-i18n-aria="openSearchAria">
+      <select id="open-mode" aria-label="Filter by mode" data-i18n-aria="openModeAria"><option value="" data-i18n="openModeAll">All modes</option></select>
+      <select id="open-sort" aria-label="Sort open tasks" data-i18n-aria="openSortAria">
+        <option value="newest" data-i18n="sortNewest">Newest first</option>
+        <option value="reward-desc" data-i18n="sortRewardDesc">Reward: high to low</option>
+        <option value="reward-asc" data-i18n="sortRewardAsc">Reward: low to high</option>
+        <option value="oldest" data-i18n="sortOldest">Oldest first</option>
       </select>
-      <button type="button" id="export-open">Export tasks CSV</button>
-      <button type="button" id="export-summary">Export summary CSV</button>
+      <button type="button" id="export-open" data-i18n="exportOpen">Export tasks CSV</button>
+      <button type="button" id="export-summary" data-i18n="exportSummary">Export summary CSV</button>
     </div>
     <p class="sub" id="open-count" role="status"></p>
-    <div class="table-wrap" role="region" aria-label="Open tasks table" tabindex="0"><table id="open-tasks">
-      <caption class="sr-only">Open tasks from the latest hourly fetch</caption>
-      <thead><tr><th scope="col">Task</th><th scope="col">Mode</th><th scope="col">Chain</th><th scope="col">Reward</th><th scope="col">Posted</th></tr></thead>
+    <div class="table-wrap" role="region" aria-label="Open tasks table" data-i18n-aria="openTableAria" tabindex="0"><table id="open-tasks">
+      <caption class="sr-only" data-i18n="openTableCaption">Open tasks from the latest hourly fetch</caption>
+      <thead><tr><th scope="col" data-i18n="colTask">Task</th><th scope="col" data-i18n="colMode">Mode</th><th scope="col" data-i18n="colChain">Chain</th><th scope="col" data-i18n="colReward">Reward</th><th scope="col" data-i18n="colPosted">Posted</th></tr></thead>
       <tbody></tbody>
     </table></div>
   </section>
 
   <section class="panel">
-    <div class="panel-head"><h2>What the numbers <em>say</em></h2></div>
+    <div class="panel-head"><h2 data-i18n-html="insightsHeadingHtml">What the numbers <em>say</em></h2></div>
     <div class="insights" id="insights"></div>
   </section>
 
   <section class="panel methods">
-    <div class="panel-head"><h2>Methods &amp; <em>reproduction</em></h2></div>
-    <p>Read-only. No wallet connection, no analytics, no tracking. Every number on this page can be reproduced from the public API at <span class="mono">https://api.taskmarket.dev</span> — no key needed. Amounts are in smallest units: 1,000,000 units = $1 (1 OUSD on Tempo, 1 USDC on Base).</p>
-    <p>Endpoints used:</p>
+    <div class="panel-head"><h2 data-i18n-html="methodsHeadingHtml">Methods &amp; <em>reproduction</em></h2></div>
+    <p data-i18n-html="methodsIntroHtml">Read-only. No wallet connection, no analytics, no tracking. Every number on this page can be reproduced from the public API at <span class="mono">https://api.taskmarket.dev</span> — no key needed. Amounts are in smallest units: 1,000,000 units = $1 (1 OUSD on Tempo, 1 USDC on Base).</p>
+    <p data-i18n="methodsEndpointsLabel">Endpoints used:</p>
     <ul class="mono-list" id="endpoints"></ul>
     <p id="methods-notes"></p>
-    <p>How it refreshes: a GitHub Actions workflow runs <span class="mono">python3 scripts/fetch.py</span> on four schedule slots per hour with a freshness guard (it skips the fetch while the committed data is under 50 minutes old), fetches the endpoints above server-side (the API blocks cross-origin browser requests), writes <span class="mono">data/data.json</span> and a fresh share image, then deploys to GitHub Pages. The page itself never calls the API. Data is cached at least 60 seconds, and the page warns when the snapshot is more than two hours old.</p>
-    <p>Source: <a href="https://github.com/backburner036-prog/taskmarket-visualizer">github.com/backburner036-prog/taskmarket-visualizer</a> (MIT). One-command deploy: <span class="mono">./deploy.sh</span></p>
+    <p data-i18n-html="methodsRefreshHtml">How it refreshes: a GitHub Actions workflow runs <span class="mono">python3 scripts/fetch.py</span> on four schedule slots per hour with a freshness guard (it skips the fetch while the committed data is under 50 minutes old), fetches the endpoints above server-side (the API blocks cross-origin browser requests), writes <span class="mono">data/data.json</span> and a fresh share image, then deploys to GitHub Pages. The page itself never calls the API. Data is cached at least 60 seconds, and the page warns when the snapshot is more than two hours old.</p>
+    <p data-i18n-html="methodsSourceHtml">Source: <a href="https://github.com/backburner036-prog/taskmarket-visualizer">github.com/backburner036-prog/taskmarket-visualizer</a> (MIT). One-command deploy: <span class="mono">./deploy.sh</span></p>
   </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <p>Made for a paid Taskmarket bounty (TSK-BRK611AN). This is not an official Taskmarket product.</p>
+    <p data-i18n="footerCredit">Made for a paid Taskmarket bounty (TSK-BRK611AN). This is not an official Taskmarket product.</p>
     <p class="mono">taskmarket.dev</p>
   </div>
 </footer>
+<script src="i18n.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>
