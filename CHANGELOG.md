@@ -10,6 +10,9 @@ Data-only refresh commits (`data: hourly refresh …`) are not listed.
 
 ### Added
 
+- SEO metadata in `index.html`: canonical URL, author, robots, complete Open
+  Graph and Twitter card fields, and schema.org JSON-LD, covered by
+  `tests/test_seo.py` together with `robots.txt` and `sitemap.xml`.
 - Runnable Python stdlib examples in `examples/` (`market_summary.py`,
   `open_tasks_cli.py`, `poster_concentration.py`, `offline_demo.py`) plus
   `examples/README.md`, verified CLI commands in `README.md`, unit/CLI tests in
