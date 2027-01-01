@@ -191,7 +191,7 @@ function renderFeed() {
     const amt = i.amount != null ? ` · ${money(moneyField(i.amount))}` : "";
     const agent = i.actorAgentId ? ` · agent #${i.actorAgentId}` : "";
     return `<li><span class="tag">${label}</span><span class="t">${esc(i.taskTitle || "(no title)")}
-      <small>${shortAddr(i.actor)}${agent} · chain ${i.chainId}${amt}</small></span><time>${rel(i.timestamp)}</time></li>`;
+      <small>${shortAddr(i.actor)}${agent} · chain ${i.chainId}${amt}</small></span><time datetime="${esc(i.timestamp)}">${rel(i.timestamp)}</time></li>`;
   }).join("") || "<li>No feed items in the last fetch.</li>";
 }
 
@@ -287,16 +287,16 @@ function renderInsights() {
 }
 
 document.querySelectorAll(".chain-toggle button").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll(".chain-toggle button").forEach(x => x.classList.remove("on"));
-  b.classList.add("on"); chain = b.dataset.chain; renderAll();
+  document.querySelectorAll(".chain-toggle button").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
+  b.classList.add("on"); b.setAttribute("aria-pressed", "true"); chain = b.dataset.chain; renderAll();
 }));
 document.querySelectorAll("#range-seg button").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll("#range-seg button").forEach(x => x.classList.remove("on"));
-  b.classList.add("on"); rangeSel = b.dataset.range; renderChart();
+  document.querySelectorAll("#range-seg button").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
+  b.classList.add("on"); b.setAttribute("aria-pressed", "true"); rangeSel = b.dataset.range; renderChart();
 }));
 document.querySelectorAll("#metric-seg button").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll("#metric-seg button").forEach(x => x.classList.remove("on"));
-  b.classList.add("on"); metricSel = b.dataset.metric; renderChart();
+  document.querySelectorAll("#metric-seg button").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
+  b.classList.add("on"); b.setAttribute("aria-pressed", "true"); metricSel = b.dataset.metric; renderChart();
 }));
 $("#open-search").addEventListener("input", e => { openQuery = e.target.value; if (DATA) renderOpen(); });
 $("#open-mode").addEventListener("change", e => { openMode = e.target.value; if (DATA) renderOpen(); });
@@ -304,4 +304,4 @@ $("#open-sort").addEventListener("change", e => { openSort = e.target.value; if 
 $("#export-open").addEventListener("click", () => { if (DATA) exportOpenCsv(); });
 $("#export-summary").addEventListener("click", () => { if (DATA) exportSummaryCsv(); });
 window.addEventListener("resize", () => { if (DATA) { renderChart(); renderPosters(); } });
-load().catch(e => { document.body.insertAdjacentHTML("beforeend", `<p style="padding:20px">Data failed to load: ${esc(e.message)}</p>`); });
+load().catch(e => { document.body.insertAdjacentHTML("beforeend", `<p role="alert" style="padding:20px">Data failed to load: ${esc(e.message)}</p>`); });
