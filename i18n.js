@@ -433,6 +433,18 @@
     currentLang = next;
     if (persist !== false && typeof window !== "undefined") {
       try { window.localStorage.setItem(STORAGE_KEY, next); } catch (_) {}
+      try {
+        if (window.location && window.location.search && window.history && typeof window.history.replaceState === "function") {
+          const params = new URLSearchParams(window.location.search);
+          if (params.has("lang") && normalizeLang(params.get("lang")) !== next) {
+            params.set("lang", next);
+            const qs = params.toString();
+            const hash = window.location.hash || "";
+            const path = window.location.pathname || "";
+            window.history.replaceState(null, "", path + (qs ? "?" + qs : "") + hash);
+          }
+        }
+      } catch (_) {}
     }
     applyDom();
     return currentLang;

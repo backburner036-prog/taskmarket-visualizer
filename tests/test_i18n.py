@@ -98,6 +98,16 @@ class TestI18nMarkupAndRuntime(unittest.TestCase):
             "if (i18n.dayName('Monday') !== 'Senin') process.exit(4);"
             "if (i18n.setLang('en', false) !== 'en') process.exit(5);"
             "if (i18n.dayName('Monday') !== 'Monday') process.exit(6);"
+            "let replacedUrl = null;"
+            "const store = {};"
+            "global.window = {"
+            "  localStorage: { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } },"
+            "  location: { pathname: '/taskmarket-visualizer/', search: '?lang=id&foo=1', hash: '#feed' },"
+            "  history: { replaceState: (_s, _t, u) => { replacedUrl = u; global.window.location.search = '?' + u.split('?')[1].split('#')[0]; } }"
+            "};"
+            "i18n.setLang('en', true);"
+            "if (replacedUrl !== '/taskmarket-visualizer/?lang=en&foo=1#feed') process.exit(7);"
+            "if (i18n.detectLang() !== 'en') process.exit(8);"
         )
         res = subprocess.run([node, "-e", script], cwd=ROOT, check=False)
         self.assertEqual(res.returncode, 0)
