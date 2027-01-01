@@ -91,75 +91,81 @@ def week_key(iso):
     return f"{iso_year}-W{iso_week:02d}"
 
 
-def main():
-    fetched_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    data = {"fetchedAt": fetched_at, "source": BASE, "chains": {}, "combined": {}}
-    all_tasks = {}  # id -> task (deduped across chains)
+TIME_SERIES_RANGES = (
+    ("7d", "day"),
+    ("30d", "day"),
+    ("90d", "day"),
+    ("all", "week"),
+)
+WEEKDAYS = (
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+)
+ENDPOINTS = [
+    "/api/market/stats?chainId=…",
+    "/api/stats/breakdowns?chainId=…",
+    "/api/stats/platform-time-series?chainId=…&range=7d|30d|90d|all&bucket=day|week",
+    "/api/stats/activity-heatmap?chainId=…&range=30d&dimension=hourOfWeek|mode",
+    "/api/stats/activity-feed?chainId=…&limit=50",
+    "/api/tasks?chainId=…&sort=newest&limit=100 (paginated, all tasks)",
+]
 
-    for cid, meta in CHAINS.items():
-        c = {"name": meta["name"], "currency": meta["currency"], "chainId": int(cid)}
-        c["marketStats"] = get(f"/api/market/stats?chainId={cid}")
-        c["breakdowns"] = get(f"/api/stats/breakdowns?chainId={cid}")
-        c["timeSeries"] = {}
-        for rng, bucket in [
-            ("7d", "day"),
-            ("30d", "day"),
-            ("90d", "day"),
-            ("all", "week"),
-        ]:
-            c["timeSeries"][rng] = get(
-                f"/api/stats/platform-time-series?chainId={cid}&range={rng}&bucket={bucket}"
-            )
-        c["heatmapHourOfWeek"] = get(
-            f"/api/stats/activity-heatmap?chainId={cid}&range=30d&dimension=hourOfWeek"
+
+def _fetch_chain_stats(cid, meta):
+    chain = {"name": meta["name"], "currency": meta["currency"], "chainId": int(cid)}
+    chain["marketStats"] = get(f"/api/market/stats?chainId={cid}")
+    chain["breakdowns"] = get(f"/api/stats/breakdowns?chainId={cid}")
+    chain["timeSeries"] = {
+        rng: get(
+            f"/api/stats/platform-time-series?chainId={cid}&range={rng}&bucket={bucket}"
         )
-        c["heatmapMode"] = get(
-            f"/api/stats/activity-heatmap?chainId={cid}&range=30d&dimension=mode"
-        )
-        c["activityFeed"] = get(f"/api/stats/activity-feed?chainId={cid}&limit=50")
-        data["chains"][cid] = c
-
-        # Paginate the full task list (for distinct posters per week).
-        cursor = None
-        n = 0
-        while True:
-            path = f"/api/tasks?chainId={cid}&sort=newest&limit=100"
-            if cursor:
-                path += f"&cursor={quote(str(cursor), safe='')}"
-            page = get(path)
-            if not isinstance(page, dict) or "tasks" not in page:
-                raise RuntimeError(
-                    f"unexpected /api/tasks payload for chain {cid}: {str(page)[:200]}"
-                )
-            for t in page.get("tasks", []):
-                n += 1
-                if t["id"] not in all_tasks:
-                    all_tasks[t["id"]] = t
-            cursor = page.get("nextCursor")
-            if not page.get("hasMore") or not cursor:
-                break
-        c["tasksFetched"] = n
-        print(f"chain {cid}: {n} tasks fetched", file=sys.stderr)
-
-    tasks = list(all_tasks.values())
-    print(f"distinct tasks: {len(tasks)}", file=sys.stderr)
-    task_dates = [t["createdAt"] for t in tasks if t.get("createdAt")]
-    breakdown_total = sum(
-        s["count"] for s in data["chains"]["4217"]["breakdowns"]["status"]
+        for rng, bucket in TIME_SERIES_RANGES
+    }
+    chain["heatmapHourOfWeek"] = get(
+        f"/api/stats/activity-heatmap?chainId={cid}&range=30d&dimension=hourOfWeek"
     )
+    chain["heatmapMode"] = get(
+        f"/api/stats/activity-heatmap?chainId={cid}&range=30d&dimension=mode"
+    )
+    chain["activityFeed"] = get(f"/api/stats/activity-feed?chainId={cid}&limit=50")
+    return chain
 
-    # --- Distinct posters per week (computed from the task list) ---
+
+def _fetch_chain_tasks(cid, all_tasks):
+    """Paginate /api/tasks for one chain, deduplicating into all_tasks by id."""
+    cursor = None
+    fetched = 0
+    while True:
+        path = f"/api/tasks?chainId={cid}&sort=newest&limit=100"
+        if cursor:
+            path += f"&cursor={quote(str(cursor), safe='')}"
+        page = get(path)
+        if not isinstance(page, dict) or "tasks" not in page:
+            raise RuntimeError(
+                f"unexpected /api/tasks payload for chain {cid}: {str(page)[:200]}"
+            )
+        for task in page.get("tasks", []):
+            fetched += 1
+            if task["id"] not in all_tasks:
+                all_tasks[task["id"]] = task
+        cursor = page.get("nextCursor")
+        if not page.get("hasMore") or not cursor:
+            break
+    print(f"chain {cid}: {fetched} tasks fetched", file=sys.stderr)
+    return fetched
+
+
+def _compute_poster_metrics(tasks):
     per_week = defaultdict(set)
     poster_counts = Counter()
-    for t in tasks:
-        per_week[week_key(t["createdAt"])].add(t["requester"])
-        poster_counts[t["requester"]] += 1
-    posters_weekly = [
-        {"week": w, "distinctPosters": len(s)} for w, s in sorted(per_week.items())
-    ][-26:]
-    top_posters = [
-        {"requester": a, "tasks": n} for a, n in poster_counts.most_common(10)
-    ]
+    for task in tasks:
+        per_week[week_key(task["createdAt"])].add(task["requester"])
+        poster_counts[task["requester"]] += 1
     total_tasks = len(tasks)
     top1_share = (
         (poster_counts.most_common(1)[0][1] / total_tasks) if total_tasks else 0
@@ -169,58 +175,65 @@ def main():
         if total_tasks
         else 0
     )
-    one_task_posters = sum(1 for n in poster_counts.values() if n == 1)
-
-    # --- Outcomes from the status breakdown (Tempo == Base in the API today) ---
-    status = {
-        s["status"]: s["count"] for s in data["chains"]["4217"]["breakdowns"]["status"]
+    return {
+        "distinctPosters": len(poster_counts),
+        "postersPerWeek": [
+            {"week": w, "distinctPosters": len(s)} for w, s in sorted(per_week.items())
+        ][-26:],
+        "topPosters": [
+            {"requester": a, "tasks": n} for a, n in poster_counts.most_common(10)
+        ],
+        "top1Share": round(top1_share, 4),
+        "top10Share": round(top10_share, 4),
+        "oneTaskPosters": sum(1 for n in poster_counts.values() if n == 1),
     }
-    mode = {m["mode"]: m["count"] for m in data["chains"]["4217"]["breakdowns"]["mode"]}
-    completed = status.get("completed", 0)
-    died = status.get("cancelled", 0) + status.get("expired", 0)
-    decided = completed + died
 
-    # --- 30-day money flow (Tempo series; API returns the same series per chain) ---
-    ts30 = data["chains"]["4217"]["timeSeries"]["30d"]
-    if isinstance(ts30, dict):
-        ts30 = list(ts30.values())
-    ts30 = [b for b in ts30 if isinstance(b, dict)]
-    put_up_30 = sum(to_usd(b.get("rewardVolume", 0)) for b in ts30)
-    paid_30 = sum(to_usd(b.get("paidVolume", 0)) for b in ts30)
-    created_30 = sum(b.get("tasksCreated", 0) for b in ts30)
-    completed_30 = sum(b.get("completedTasks", 0) for b in ts30)
-    settlements_30 = sum(b.get("settlements", 0) for b in ts30)
-    active_7d = data["chains"]["4217"]["marketStats"].get("activeAgents7d")
 
-    # --- Busiest hour / weekday from the heatmap ---
-    hm = data["chains"]["4217"]["heatmapHourOfWeek"]
-    cells = hm.get("cells", [])
+def _compute_30d_flow(ts30):
+    buckets = list(ts30.values()) if isinstance(ts30, dict) else ts30
+    buckets = [b for b in buckets if isinstance(b, dict)]
+    put_up = sum(to_usd(b.get("rewardVolume", 0)) for b in buckets)
+    paid = sum(to_usd(b.get("paidVolume", 0)) for b in buckets)
+    return {
+        "putUp30d": round(put_up, 2),
+        "paid30d": round(paid, 2),
+        "payoutRatio30d": round(paid / put_up, 4) if put_up else 0,
+        "created30d": sum(b.get("tasksCreated", 0) for b in buckets),
+        "completed30d": sum(b.get("completedTasks", 0) for b in buckets),
+        "settlements30d": sum(b.get("settlements", 0) for b in buckets),
+    }
+
+
+def _compute_heatmap_summary(heatmap):
+    cells = heatmap.get("cells", [])
     peak = max(cells, key=lambda c: c["count"]) if cells else None
-    days = [
-        "Sunday",
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday",
-    ]
     by_day = Counter()
     by_hour = Counter()
     for cell in cells:
         by_day[int(cell["row"])] += cell["count"]
         by_hour[int(cell["col"])] += cell["count"]
-    busiest_day = days[max(by_day, key=by_day.get)] if by_day else None
-    busiest_hour = max(by_hour, key=by_hour.get) if by_hour else None
+    return {
+        "busiestDay": WEEKDAYS[max(by_day, key=by_day.get)] if by_day else None,
+        "busiestHourUtc": max(by_hour, key=by_hour.get) if by_hour else None,
+        "peakCell": (
+            {
+                "day": WEEKDAYS[int(peak["row"])],
+                "hourUtc": int(peak["col"]),
+                "count": peak["count"],
+            }
+            if peak
+            else None
+        ),
+    }
 
-    # --- Newest open tasks (100, so the dashboard search/filter/sort and
-    # CSV export have something to work with) ---
+
+def _build_newest_open(tasks, limit=100):
     open_tasks = sorted(
         [t for t in tasks if t.get("status") == "open"],
         key=lambda t: t["createdAt"],
         reverse=True,
-    )[:100]
-    newest_open = [
+    )[:limit]
+    return [
         {
             "referenceCode": t.get("referenceCode"),
             "mode": t.get("mode"),
@@ -233,64 +246,75 @@ def main():
         for t in open_tasks
     ]
 
+
+def _build_tasks_index(tasks):
+    return [
+        {
+            "id": t["id"],
+            "requester": t.get("requester"),
+            "createdAt": t.get("createdAt"),
+            "status": t.get("status"),
+            "mode": t.get("mode"),
+            "chainId": t.get("chainId"),
+        }
+        for t in sorted(tasks, key=lambda t: t.get("createdAt") or "")
+    ]
+
+
+def _read_previous_total(path):
+    try:
+        with open(path) as f:
+            return json.load(f).get("combined", {}).get("totalTasks", 0)
+    except Exception:
+        return 0
+
+
+def main():
+    fetched_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    data = {"fetchedAt": fetched_at, "source": BASE, "chains": {}, "combined": {}}
+    all_tasks = {}  # id -> task (deduped across chains)
+
+    for cid, meta in CHAINS.items():
+        chain = _fetch_chain_stats(cid, meta)
+        data["chains"][cid] = chain
+        chain["tasksFetched"] = _fetch_chain_tasks(cid, all_tasks)
+
+    tasks = list(all_tasks.values())
+    total_tasks = len(tasks)
+    print(f"distinct tasks: {total_tasks}", file=sys.stderr)
+    task_dates = [t["createdAt"] for t in tasks if t.get("createdAt")]
+
+    tempo = data["chains"]["4217"]
+    breakdown_total = sum(s["count"] for s in tempo["breakdowns"]["status"])
+    status = {s["status"]: s["count"] for s in tempo["breakdowns"]["status"]}
+    mode = {m["mode"]: m["count"] for m in tempo["breakdowns"]["mode"]}
+    completed = status.get("completed", 0)
+    died = status.get("cancelled", 0) + status.get("expired", 0)
+    decided = completed + died
+
     data["combined"] = {
         "totalTasks": total_tasks,
         # Minimal task index so every computed poster figure can be reproduced
         # from this file alone (id, requester, createdAt, status, mode, chainId).
-        "tasksIndex": [
-            {
-                "id": t["id"],
-                "requester": t.get("requester"),
-                "createdAt": t.get("createdAt"),
-                "status": t.get("status"),
-                "mode": t.get("mode"),
-                "chainId": t.get("chainId"),
-            }
-            for t in sorted(tasks, key=lambda t: t.get("createdAt") or "")
-        ],
-        "tasksReturnedTempo": data["chains"]["4217"]["tasksFetched"],
+        "tasksIndex": _build_tasks_index(tasks),
+        "tasksReturnedTempo": tempo["tasksFetched"],
         "tasksReturnedBase": data["chains"]["8453"]["tasksFetched"],
         "tasksDateMin": min(task_dates) if task_dates else None,
         "tasksDateMax": max(task_dates) if task_dates else None,
         "breakdownTotalTasks": breakdown_total,
-        "distinctPosters": len(poster_counts),
-        "postersPerWeek": posters_weekly,
-        "topPosters": top_posters,
-        "top1Share": round(top1_share, 4),
-        "top10Share": round(top10_share, 4),
-        "oneTaskPosters": one_task_posters,
+        **_compute_poster_metrics(tasks),
         "status": status,
         "mode": mode,
         "completed": completed,
         "died": died,
         "decided": decided,
         "diedShareOfDecided": round(died / decided, 4) if decided else 0,
-        "putUp30d": round(put_up_30, 2),
-        "paid30d": round(paid_30, 2),
-        "payoutRatio30d": round(paid_30 / put_up_30, 4) if put_up_30 else 0,
-        "created30d": created_30,
-        "completed30d": completed_30,
-        "settlements30d": settlements_30,
-        "activeAgents7d": active_7d,
-        "busiestDay": busiest_day,
-        "busiestHourUtc": busiest_hour,
-        "peakCell": {
-            "day": days[int(peak["row"])],
-            "hourUtc": int(peak["col"]),
-            "count": peak["count"],
-        }
-        if peak
-        else None,
-        "newestOpen": newest_open,
+        **_compute_30d_flow(tempo["timeSeries"]["30d"]),
+        "activeAgents7d": tempo["marketStats"].get("activeAgents7d"),
+        **_compute_heatmap_summary(tempo["heatmapHourOfWeek"]),
+        "newestOpen": _build_newest_open(tasks),
     }
-    data["endpoints"] = [
-        "/api/market/stats?chainId=…",
-        "/api/stats/breakdowns?chainId=…",
-        "/api/stats/platform-time-series?chainId=…&range=7d|30d|90d|all&bucket=day|week",
-        "/api/stats/activity-heatmap?chainId=…&range=30d&dimension=hourOfWeek|mode",
-        "/api/stats/activity-feed?chainId=…&limit=50",
-        "/api/tasks?chainId=…&sort=newest&limit=100 (paginated, all tasks)",
-    ]
+    data["endpoints"] = list(ENDPOINTS)
     date_span = f"{min(task_dates)[:10]} to {max(task_dates)[:10]}"
     data["notes"] = (
         "Amounts in smallest units (1e6 = $1). Breakdowns and time series returned by "
@@ -307,12 +331,7 @@ def main():
     # Never overwrite a full snapshot with a partial one (rate limits have
     # truncated pagination before). Failing the workflow keeps the last good
     # data live and the dashboard's stale banner tells visitors it is old.
-    previous_total = 0
-    try:
-        with open(OUT) as f:
-            previous_total = json.load(f).get("combined", {}).get("totalTasks", 0)
-    except Exception:
-        pass
+    previous_total = _read_previous_total(OUT)
     if should_abort(total_tasks, previous_total):
         print(
             f"ABORT: fetched {total_tasks} distinct tasks vs {previous_total} "

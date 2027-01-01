@@ -146,7 +146,7 @@ function drawLine(canvas, pts, moneyAxis) {
 function renderChart() {
   const series = DATA.chains[chain].timeSeries[rangeSel];
   const isMoney = metricSel === "rewardVolume" || metricSel === "paidVolume";
-  const pts = series.map(b => [b.bucket, metricSel === "rewardVolume" || metricSel === "paidVolume" ? moneyField(b[metricSel]) : (b[metricSel] || 0)]);
+  const pts = series.map(b => [b.bucket, isMoney ? moneyField(b[metricSel]) : (b[metricSel] || 0)]);
   drawLine($("#chart"), pts, isMoney);
   const total = pts.reduce((a, p) => a + p[1], 0);
   const label = { activeAgents: "active agents (sum of daily counts)", tasksCreated: "tasks posted", rewardVolume: "rewards put up", paidVolume: "rewards paid" }[metricSel];
@@ -240,6 +240,12 @@ function filteredOpen() {
   return rows.sort(by[openSort] || by.newest);
 }
 
+function chainLabel(chainId) {
+  if (chainId === 8453) return "Base";
+  if (chainId === 4217) return "Tempo";
+  return esc(chainId || "—");
+}
+
 function renderOpen() {
   const all = openIndexed;
   const rows = filteredOpen();
@@ -248,7 +254,7 @@ function renderOpen() {
     : `Showing ${fmt(rows.length)} of ${fmt(all.length)} open tasks.`;
   $("#open-tasks tbody").innerHTML = rows.map(t => `
     <tr><td><span class="mono">${esc(t.referenceCode || "")}</span><br>${esc(t.title)}</td>
-    <td>${esc(t.mode || "")}</td><td>${t.chainId === 8453 ? "Base" : t.chainId === 4217 ? "Tempo" : esc(t.chainId || "—")}</td>
+    <td>${esc(t.mode || "")}</td><td>${chainLabel(t.chainId)}</td>
     <td>${money(t.rewardUsd)}</td><td>${rel(t.createdAt)}</td></tr>`).join("")
     || `<tr><td colspan="5">No open tasks match this search.</td></tr>`;
 }
@@ -297,7 +303,7 @@ function exportSummaryCsv() {
 }
 
 function renderInsights() {
-  const c = DATA.combined, s = DATA.chains[chain].marketStats;
+  const c = DATA.combined;
   const cards = [
     ["<em>Concentrated</em> posting", `The top 10 posters account for ${(c.top10Share * 100).toFixed(1)}% of all ${fmt(c.totalTasks)} tasks. The board is driven by a few repeat posters, with a long tail of ${fmt(c.oneTaskPosters)} one-time posters.`],
     ["<em>Tasks that died</em>", `${fmt(c.died)} tasks ended cancelled or expired — ${(c.diedShareOfDecided * 100).toFixed(1)}% of all decided tasks. A poster who wants a result should expect roughly one in ${(c.diedShareOfDecided ? Math.round(1 / c.diedShareOfDecided) : "—")} tasks to die without one.`],
@@ -307,19 +313,23 @@ function renderInsights() {
   $("#insights").innerHTML = cards.map(([h, b]) => `<div class="insight"><b>${h}</b>${b}</div>`).join("");
 }
 
-document.querySelectorAll(".chain-toggle button").forEach(b => b.addEventListener("click", () => {
-  if (chain === b.dataset.chain) return;
-  document.querySelectorAll(".chain-toggle button").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
-  b.classList.add("on"); b.setAttribute("aria-pressed", "true"); chain = b.dataset.chain; if (DATA) renderChainView();
-}));
-document.querySelectorAll("#range-seg button").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll("#range-seg button").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
-  b.classList.add("on"); b.setAttribute("aria-pressed", "true"); rangeSel = b.dataset.range; renderChart();
-}));
-document.querySelectorAll("#metric-seg button").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll("#metric-seg button").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
-  b.classList.add("on"); b.setAttribute("aria-pressed", "true"); metricSel = b.dataset.metric; renderChart();
-}));
+function bindToggleGroup(selector, onSelect) {
+  const buttons = document.querySelectorAll(selector);
+  buttons.forEach(b => b.addEventListener("click", () => {
+    if (onSelect(b) === false) return;
+    buttons.forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
+    b.classList.add("on");
+    b.setAttribute("aria-pressed", "true");
+  }));
+}
+
+bindToggleGroup(".chain-toggle button", b => {
+  if (chain === b.dataset.chain) return false;
+  chain = b.dataset.chain;
+  if (DATA) renderChainView();
+});
+bindToggleGroup("#range-seg button", b => { rangeSel = b.dataset.range; renderChart(); });
+bindToggleGroup("#metric-seg button", b => { metricSel = b.dataset.metric; renderChart(); });
 $("#open-search").addEventListener("input", e => { openQuery = e.target.value; if (DATA) renderOpen(); });
 $("#open-mode").addEventListener("change", e => { openMode = e.target.value; if (DATA) renderOpen(); });
 $("#open-sort").addEventListener("change", e => { openSort = e.target.value; if (DATA) renderOpen(); });
