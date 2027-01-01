@@ -49,6 +49,20 @@ class TestFontDir(unittest.TestCase):
             image_font.load_default = lambda: "default-font"
         self.assertIsNotNone(make_og.font("NoSuchFont.ttf", 12))
 
+    def test_font_loads_truetype_when_present(self):
+        loaded = []
+
+        def fake_truetype(path, size):
+            loaded.append((path, size))
+            return f"loaded:{os.path.basename(path)}:{size}"
+
+        with mock.patch.object(make_og.ImageFont, "truetype", fake_truetype,
+                               create=True):
+            result = make_og.font("InstrumentSerif-Regular.ttf", 54)
+        self.assertEqual(result, "loaded:InstrumentSerif-Regular.ttf:54")
+        self.assertEqual(len(loaded), 1)
+        self.assertTrue(loaded[0][0].startswith(make_og.font_dir()))
+
     def test_ensure_fonts_downloads_into_the_private_dir(self):
         def fake_retrieve(url, filename):
             with open(filename, "wb") as fh:
@@ -65,6 +79,22 @@ class TestFontDir(unittest.TestCase):
             self.assertTrue(
                 os.path.exists(os.path.join(make_og.font_dir(), name)),
                 name)
+
+    def test_ensure_fonts_skips_already_cached_files(self):
+        calls = []
+
+        def fake_retrieve(url, filename):
+            calls.append(url)
+            with open(filename, "wb") as fh:
+                fh.write(b"font-bytes")
+            return filename, None
+
+        with mock.patch("urllib.request.urlretrieve",
+                        side_effect=fake_retrieve):
+            make_og.ensure_fonts()
+            first_count = len(calls)
+            make_og.ensure_fonts()
+        self.assertEqual(len(calls), first_count)
 
 
 

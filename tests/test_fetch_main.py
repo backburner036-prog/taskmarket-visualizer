@@ -176,6 +176,80 @@ class TestMain(unittest.TestCase):
         data, _ = self.run_main(tasks, og_module=og)
         self.assertEqual(data["combined"]["totalTasks"], 1)
 
+    def test_main_handles_dict_timeseries_empty_heatmap_and_zero_denominators(self):
+        tasks = {cid: [{"tasks": [task("t1", "p1", "2026-12-30T00:00:00Z")],
+                        "hasMore": True, "nextCursor": None}]
+                 for cid in ("4217", "8453")}
+        base_get = fake_api(tasks)
+
+        def custom_get(path):
+            if "range=30d&bucket=day" in path:
+                return {
+                    "2026-12-29": {"rewardVolume": 0, "paidVolume": 0,
+                                   "tasksCreated": 1, "completedTasks": 0,
+                                   "settlements": 0},
+                    "meta": "ignored",
+                }
+            if path.startswith("/api/stats/breakdowns"):
+                return {"status": [{"status": "open", "count": 1}],
+                        "mode": [{"mode": "bounty", "count": 1}]}
+            if "dimension=hourOfWeek" in path:
+                return {"cells": []}
+            return base_get(path)
+
+        og = types.SimpleNamespace(build=mock.Mock())
+        with mock.patch.object(fetch, "get", custom_get), \
+                mock.patch.dict(sys.modules, {"make_og": og}):
+            fetch.main()
+        with open(self.out) as fh:
+            data = json.load(fh)
+        combined = data["combined"]
+        self.assertEqual(combined["putUp30d"], 0)
+        self.assertEqual(combined["paid30d"], 0)
+        self.assertEqual(combined["payoutRatio30d"], 0)
+        self.assertEqual(combined["created30d"], 1)
+        self.assertEqual(combined["decided"], 0)
+        self.assertEqual(combined["diedShareOfDecided"], 0)
+        self.assertIsNone(combined["busiestDay"])
+        self.assertIsNone(combined["busiestHourUtc"])
+        self.assertIsNone(combined["peakCell"])
+
+    def test_main_caps_posters_weeks_open_tasks_and_title_length(self):
+        # 105 open tasks across 30 distinct weeks + a long first description line.
+        from datetime import datetime, timedelta, timezone
+        start = datetime(2026, 1, 5, 12, 0, tzinfo=timezone.utc)
+        many = []
+        for i in range(105):
+            created = (start + timedelta(days=i * 2)).isoformat().replace("+00:00", "Z")
+            desc = ("A" * 150) + "\nsecond line" if i == 104 else f"Task {i}"
+            many.append(task(f"id-{i:03d}", f"poster-{i % 12}", created,
+                             description=desc))
+        tasks = {
+            "4217": [{"tasks": many, "hasMore": False, "nextCursor": None}],
+            "8453": [{"tasks": [], "hasMore": False, "nextCursor": None}],
+        }
+        og = types.SimpleNamespace(build=mock.Mock())
+        data, _ = self.run_main(tasks, og_module=og)
+        combined = data["combined"]
+        self.assertEqual(combined["totalTasks"], 105)
+        self.assertEqual(len(combined["postersPerWeek"]), 26)
+        self.assertEqual(len(combined["newestOpen"]), 100)
+        self.assertEqual(combined["newestOpen"][0]["referenceCode"], "REF-id-104")
+        self.assertEqual(len(combined["newestOpen"][0]["title"]), 120)
+        self.assertEqual(combined["tasksIndex"][0]["id"], "id-000")
+        self.assertEqual(combined["tasksIndex"][-1]["id"], "id-104")
+
+    def test_main_recovers_when_previous_snapshot_is_corrupt(self):
+        os.makedirs(os.path.dirname(self.out))
+        with open(self.out, "w") as fh:
+            fh.write("{not valid json")
+        tasks = {cid: [{"tasks": [task("x", "p", "2026-12-30T00:00:00Z")],
+                        "hasMore": False, "nextCursor": None}]
+                 for cid in ("4217", "8453")}
+        og = types.SimpleNamespace(build=mock.Mock())
+        data, _ = self.run_main(tasks, og_module=og)
+        self.assertEqual(data["combined"]["totalTasks"], 1)
+
 
 class TestGet(unittest.TestCase):
     def run_get(self, side_effects):
@@ -208,8 +282,25 @@ class TestGet(unittest.TestCase):
 
     def test_get_raises_after_exhausting_retries(self):
         boom = subprocess.CalledProcessError(1, "curl")
-        with self.assertRaises(subprocess.CalledProcessError):
-            self.run_get([boom, boom, boom, boom])
+        sleeps = []
+
+        def fake_run(cmd, **kwargs):
+            raise boom
+
+        with mock.patch.object(fetch.subprocess, "run", fake_run), \
+                mock.patch.object(fetch.time, "sleep", sleeps.append):
+            with self.assertRaises(subprocess.CalledProcessError):
+                fetch.get("/api/tasks?chainId=4217")
+        self.assertEqual(sleeps, [5, 10, 20, 40])
+
+    def test_get_retries_invalid_json_then_raises(self):
+        def fake_run(cmd, **kwargs):
+            return types.SimpleNamespace(stdout="<html>502</html>")
+
+        with mock.patch.object(fetch.subprocess, "run", fake_run), \
+                mock.patch.object(fetch.time, "sleep", lambda s: None):
+            with self.assertRaises(json.JSONDecodeError):
+                fetch.get("/api/tasks?chainId=4217")
 
 
 if __name__ == "__main__":

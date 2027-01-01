@@ -64,13 +64,22 @@ class TestPartialFetchGuards(unittest.TestCase):
         self.assertFalse(fetch.is_error_payload({"registeredWorkers": 1}))
         self.assertFalse(fetch.is_error_payload([{"bucket": "2026-12-28"}]))
 
+    def test_error_key_alone_is_error_unless_data_present(self):
+        self.assertTrue(fetch.is_error_payload({"error": "upstream timeout"}))
+        self.assertFalse(fetch.is_error_payload({"error": "warn", "tasks": []}))
+        self.assertFalse(fetch.is_error_payload({"error": "warn", "items": []}))
+        self.assertFalse(fetch.is_error_payload(None))
+        self.assertFalse(fetch.is_error_payload("error"))
+
     def test_abort_on_drastic_shrink(self):
         self.assertTrue(fetch.should_abort(500, 6872))
         self.assertTrue(fetch.should_abort(0, 6872))
+        self.assertTrue(fetch.should_abort(49, 100))
 
-    def test_no_abort_on_normal_growth_or_first_run(self):
+    def test_no_abort_on_normal_growth_boundary_or_first_run(self):
         self.assertFalse(fetch.should_abort(6900, 6872))
         self.assertFalse(fetch.should_abort(4000, 6872))
+        self.assertFalse(fetch.should_abort(50, 100))
         self.assertFalse(fetch.should_abort(500, 0))
 
 
