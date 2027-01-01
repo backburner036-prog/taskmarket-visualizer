@@ -24,7 +24,7 @@ async function fetchSnapshotWithRetry(url, maxAttempts = 3, baseDelayMs = 400) {
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       const r = await fetch(url, { cache: "no-cache" });
-      if (!r.ok) {
+      if (r && r.ok === false) {
         const err = new Error(`HTTP ${r.status} loading ${url}`);
         err.retryable = r.status === 429 || r.status >= 500;
         throw err;
