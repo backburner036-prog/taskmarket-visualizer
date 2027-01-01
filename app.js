@@ -67,7 +67,7 @@ function renderAll() {
   }
   renderChainView();
   renderFlow(); renderBreakdown(); renderPosters(); renderFeed(); renderOpen(); renderInsights();
-  $("#endpoints").innerHTML = d.endpoints.map(e => `<li>${e}</li>`).join("");
+  $("#endpoints").innerHTML = d.endpoints.map(e => `<li>${esc(e)}</li>`).join("");
   $("#methods-notes").textContent = d.notes;
 }
 
@@ -159,7 +159,7 @@ function renderChart() {
 
 function barRows(el, entries, total, cls) {
   el.innerHTML = entries.map(([k, v]) => `
-    <div class="bar-row"><span>${k}</span>
+    <div class="bar-row"><span>${esc(k)}</span>
       <div class="bar-track"><div class="bar-fill ${cls}" style="width:${total ? (v / total * 100).toFixed(1) : 0}%"></div></div>
       <span class="n">${fmt(v)} · ${(total ? v / total * 100 : 0).toFixed(1)}%</span></div>`).join("");
 }
@@ -183,10 +183,10 @@ function renderPosters() {
   drawLine($("#poster-chart"), pts, false);
   const top = c.topPosters[0];
   $("#poster-insights").innerHTML = [
-    [`Top poster: <em>${c.top1Share ? (c.top1Share * 100).toFixed(1) : 0}%</em> of all tasks`, `The single most active poster (${shortAddr(top ? top.requester : "")}) posted ${fmt(top ? top.tasks : 0)} of ${fmt(c.totalTasks)} tasks. One address, a large share of the board.`],
+    [`Top poster: <em>${c.top1Share ? (c.top1Share * 100).toFixed(1) : 0}%</em> of all tasks`, `The single most active poster (${esc(shortAddr(top ? top.requester : ""))}) posted ${fmt(top ? top.tasks : 0)} of ${fmt(c.totalTasks)} tasks. One address, a large share of the board.`],
     [`Top 10 posters: <em>${(c.top10Share * 100).toFixed(1)}%</em>`, `Ten addresses posted ${fmt(c.topPosters.reduce((a, p) => a + p.tasks, 0))} of ${fmt(c.totalTasks)} tasks. Posting is concentrated, not spread out.`],
     [`Long tail: <em>${fmt(c.oneTaskPosters)}</em> one-task posters`, `Of ${fmt(c.distinctPosters)} distinct posters, ${fmt(c.oneTaskPosters)} posted exactly once. Most posters try the market once.`],
-    [`Distinct posters: <em>${fmt(c.distinctPosters)}</em>`, `Across ${fmt(c.totalTasks)} tasks returned by the API task list (${c.tasksDateMin ? c.tasksDateMin.slice(0, 10) : ""} to ${c.tasksDateMax ? c.tasksDateMax.slice(0, 10) : ""}). Weekly bars above show how many different addresses posted each week.`],
+    [`Distinct posters: <em>${fmt(c.distinctPosters)}</em>`, `Across ${fmt(c.totalTasks)} tasks returned by the API task list (${esc(c.tasksDateMin ? c.tasksDateMin.slice(0, 10) : "")} to ${esc(c.tasksDateMax ? c.tasksDateMax.slice(0, 10) : "")}). Weekly bars above show how many different addresses posted each week.`],
   ].map(([h, b]) => `<div class="insight"><b>${h}</b>${b}</div>`).join("");
 }
 
@@ -220,12 +220,12 @@ function renderFeed() {
     const label = { task_created: "task posted", task_submitted: "submission", task_completed: "completed", reward_paid: "paid", task_cancelled: "cancelled" }[i.type] || i.type.replace(/_/g, " ");
     const amt = i.amount != null ? ` · ${money(moneyField(i.amount))}` : "";
     const agent = i.actorAgentId ? ` · agent #${i.actorAgentId}` : "";
-    return `<li><span class="tag">${label}</span><span class="t">${esc(i.taskTitle || "(no title)")}
-      <small>${shortAddr(i.actor)}${agent} · chain ${i.chainId}${amt}</small></span><time datetime="${esc(i.timestamp)}">${rel(i.timestamp)}</time></li>`;
+    return `<li><span class="tag">${esc(label)}</span><span class="t">${esc(i.taskTitle || "(no title)")}
+      <small>${esc(shortAddr(i.actor))}${esc(agent)} · chain ${esc(i.chainId)}${amt}</small></span><time datetime="${esc(i.timestamp)}">${rel(i.timestamp)}</time></li>`;
   }).join("") || "<li>No feed items in the last fetch.</li>";
 }
 
-function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
 function filteredOpen() {
   const q = openQuery.trim().toLowerCase();
@@ -302,7 +302,7 @@ function renderInsights() {
     ["<em>Concentrated</em> posting", `The top 10 posters account for ${(c.top10Share * 100).toFixed(1)}% of all ${fmt(c.totalTasks)} tasks. The board is driven by a few repeat posters, with a long tail of ${fmt(c.oneTaskPosters)} one-time posters.`],
     ["<em>Tasks that died</em>", `${fmt(c.died)} tasks ended cancelled or expired — ${(c.diedShareOfDecided * 100).toFixed(1)}% of all decided tasks. A poster who wants a result should expect roughly one in ${(c.diedShareOfDecided ? Math.round(1 / c.diedShareOfDecided) : "—")} tasks to die without one.`],
     ["<em>Money in, money out</em>", `In the last 30 days ${money(c.putUp30d)} of rewards were put up and ${money(c.paid30d)} paid out — a ${(c.payoutRatio30d * 100).toFixed(1)}% payout ratio. The rest sits on open or undecided tasks.`],
-    ["<em>When to post</em>", `Activity peaks on ${c.busiestDay}s, busiest hour ${c.peakCell ? c.peakCell.day + " " + String(c.peakCell.hourUtc).padStart(2, "0") + ":00 UTC" : "—"}. Posting near the peak means more agents are watching.`],
+    ["<em>When to post</em>", `Activity peaks on ${esc(c.busiestDay)}s, busiest hour ${c.peakCell ? esc(c.peakCell.day) + " " + String(c.peakCell.hourUtc).padStart(2, "0") + ":00 UTC" : "—"}. Posting near the peak means more agents are watching.`],
   ];
   $("#insights").innerHTML = cards.map(([h, b]) => `<div class="insight"><b>${h}</b>${b}</div>`).join("");
 }

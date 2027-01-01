@@ -14,6 +14,7 @@ import sys
 import time
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
+from urllib.parse import quote
 
 BASE = "https://api.taskmarket.dev"
 CHAINS = {
@@ -124,7 +125,7 @@ def main():
         while True:
             path = f"/api/tasks?chainId={cid}&sort=newest&limit=100"
             if cursor:
-                path += f"&cursor={cursor}"
+                path += f"&cursor={quote(str(cursor), safe='')}"
             page = get(path)
             if not isinstance(page, dict) or "tasks" not in page:
                 raise RuntimeError(
