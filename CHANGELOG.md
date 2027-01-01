@@ -6,12 +6,39 @@ All notable changes to this project are documented here. The format follows
 
 Data-only refresh commits (`data: hourly refresh …`) are not listed.
 
-## [Unreleased] — 2026-12-30
+## [Unreleased] — 2027-01-01
 
 ### Added
 
-- `AGENTS.md` (instructions for AI agents and bots) and `FAQ.md`;
-  README now links AGENTS.md, FAQ and this changelog under Docs.
+- README onboarding: "What is Taskmarket?", "Note to AI agents", and a
+  getting-started guide for humans and agents (#13, #14; commits `66aeaca`,
+  `0977df8`).
+- Unit tests covering `scripts/fetch.py` `main()` guards and `scripts/make_og.py`
+  Open Graph image generation (#12, commits `6020883`, `5fcd13d`).
+- SonarQube Cloud scan workflow (`.github/workflows/sonar.yml`),
+  `sonar-project.properties`, main-branch analysis, test coverage reporting,
+  and README quality badge (#6, #7, #8, #11; commits `2212ed7`, `7f8583d`,
+  `9c18563`, `ba6f47c`).
+- `docs/TROUBLESHOOTING.md` linked from `README.md` (#5, commits `7ac8930`,
+  `5447417`).
+- `AGENTS.md` (instructions and analytics guardrails for AI agents and bots:
+  no session replay, no autocapture) and `FAQ.md` (explaining Sentry and
+  PostHog); README links `FAQ.md`, `AGENTS.md`, and `CHANGELOG.md` under Docs
+  (#3, #4; commits `35a130f`, `584d682`, `fd33d5e`, `6f3ab6f`, `52578ff`).
+- Sentry error monitoring (sponsored plan) and PostHog analytics with session
+  replay disabled (`b6706e9`, `bccac96`).
+- Leaflow sponsorship badge, Sandcovery sponsorship notice, sponsor CTA, and
+  standardized README badges with AKAS credit (`f344328`, `d2e04e4`, `c33e2a3`,
+  `ff25785`).
+- `RELEASE_NOTES.md` summarizing v1.0.0 and post-v1.0.0 changes from git
+  history.
+
+### Fixed
+
+- Isolated downloaded fonts in `scripts/make_og.py` into a private temporary
+  directory that is cleaned up on exit (#9, commits `9ed1a5e`, `a562532`).
+- Fixed identical-expression assertion in `tests/test_make_og.py` (#10, commit
+  `20e7019`).
 
 ## [1.0.0] — 2026-12-29
 
