@@ -10,6 +10,10 @@ Data-only refresh commits (`data: hourly refresh …`) are not listed.
 
 ### Added
 
+- Responsive HP (mobile 390×844) and desktop polish in `styles.css`: thumb-friendly
+  40px min-height nav links, filter controls, and section permalinks, tighter mobile
+  hero/card spacing, smooth touch horizontal scrolling on the heatmap and Open Tasks
+  table, and `overflow-x: clip` horizontal overflow guard (AKAS).
 - SEO metadata in `index.html`: canonical URL, author, robots, complete Open
   Graph and Twitter card fields, and schema.org JSON-LD, covered by
   `tests/test_seo.py` together with `robots.txt` and `sitemap.xml`.
