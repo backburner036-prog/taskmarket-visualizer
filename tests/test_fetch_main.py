@@ -5,6 +5,7 @@ collect every page, tasks duplicated across chains must count once, a
 partial fetch must never overwrite a full snapshot, and a broken share
 image must never break the data write. No network access is required.
 """
+
 import json
 import os
 import subprocess
@@ -20,12 +21,27 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import fetch  # noqa: E402
 
 
-def task(tid, requester, created, status="open", mode="bounty",
-         chain=4217, reward=2_500_000, description="Title line\nbody"):
-    return {"id": tid, "requester": requester, "createdAt": created,
-            "status": status, "mode": mode, "chainId": chain,
-            "reward": reward, "description": description,
-            "referenceCode": f"REF-{tid}"}
+def task(
+    tid,
+    requester,
+    created,
+    status="open",
+    mode="bounty",
+    chain=4217,
+    reward=2_500_000,
+    description="Title line\nbody",
+):
+    return {
+        "id": tid,
+        "requester": requester,
+        "createdAt": created,
+        "status": status,
+        "mode": mode,
+        "chainId": chain,
+        "reward": reward,
+        "description": description,
+        "referenceCode": f"REF-{tid}",
+    }
 
 
 def fake_api(tasks_by_chain):
@@ -35,26 +51,39 @@ def fake_api(tasks_by_chain):
     def get(path):
         calls.append(path)
         if path.startswith("/api/market/stats"):
-            return {"activeAgents7d": 7, "openTasks": 3,
-                    "registeredWorkers": 11}
+            return {"activeAgents7d": 7, "openTasks": 3, "registeredWorkers": 11}
         if path.startswith("/api/stats/breakdowns"):
-            return {"status": [{"status": "completed", "count": 4},
-                               {"status": "cancelled", "count": 1},
-                               {"status": "expired", "count": 1},
-                               {"status": "open", "count": 3}],
-                    "mode": [{"mode": "bounty", "count": 9}]}
+            return {
+                "status": [
+                    {"status": "completed", "count": 4},
+                    {"status": "cancelled", "count": 1},
+                    {"status": "expired", "count": 1},
+                    {"status": "open", "count": 3},
+                ],
+                "mode": [{"mode": "bounty", "count": 9}],
+            }
         if "range=30d&bucket=day" in path:
-            return [{"rewardVolume": 10_000_000, "paidVolume": 4_000_000,
-                     "tasksCreated": 5, "completedTasks": 2,
-                     "settlements": 2},
-                    {"rewardVolume": "bad", "paidVolume": None},
-                    "not-a-bucket"]
+            return [
+                {
+                    "rewardVolume": 10_000_000,
+                    "paidVolume": 4_000_000,
+                    "tasksCreated": 5,
+                    "completedTasks": 2,
+                    "settlements": 2,
+                },
+                {"rewardVolume": "bad", "paidVolume": None},
+                "not-a-bucket",
+            ]
         if path.startswith("/api/stats/platform-time-series"):
             return []
         if "dimension=hourOfWeek" in path:
-            return {"cells": [{"row": 1, "col": 9, "count": 5},
-                              {"row": 1, "col": 10, "count": 2},
-                              {"row": 3, "col": 9, "count": 4}]}
+            return {
+                "cells": [
+                    {"row": 1, "col": 9, "count": 5},
+                    {"row": 1, "col": 10, "count": 2},
+                    {"row": 3, "col": 9, "count": 4},
+                ]
+            }
         if path.startswith("/api/stats/activity-heatmap"):
             return {"cells": []}
         if path.startswith("/api/stats/activity-feed"):
@@ -86,8 +115,10 @@ class TestMain(unittest.TestCase):
         modules = {}
         if og_module is not None:
             modules["make_og"] = og_module
-        with mock.patch.object(fetch, "get", get), \
-                mock.patch.dict(sys.modules, modules):
+        with (
+            mock.patch.object(fetch, "get", get),
+            mock.patch.dict(sys.modules, modules),
+        ):
             fetch.main()
         with open(self.out) as fh:
             return json.load(fh), get
@@ -96,20 +127,40 @@ class TestMain(unittest.TestCase):
         shared = task("a", "poster-1", "2026-12-28T10:00:00Z")
         tasks = {
             "4217": [
-                {"tasks": [shared,
-                           task("b", "poster-1", "2026-12-29T10:00:00Z",
-                                status="completed")],
-                 "hasMore": True, "nextCursor": "1"},
-                {"tasks": [task("c", "poster-2", "2026-12-30T10:00:00Z",
-                                description=None)],
-                 "hasMore": False, "nextCursor": None},
+                {
+                    "tasks": [
+                        shared,
+                        task(
+                            "b", "poster-1", "2026-12-29T10:00:00Z", status="completed"
+                        ),
+                    ],
+                    "hasMore": True,
+                    "nextCursor": "1",
+                },
+                {
+                    "tasks": [
+                        task("c", "poster-2", "2026-12-30T10:00:00Z", description=None)
+                    ],
+                    "hasMore": False,
+                    "nextCursor": None,
+                },
             ],
             # Same task id on Base must not double-count.
             "8453": [
-                {"tasks": [dict(shared, chainId=8453),
-                           task("d", "poster-3", "2026-12-30T11:00:00Z",
-                                chain=8453, reward=1_000_000)],
-                 "hasMore": False, "nextCursor": None},
+                {
+                    "tasks": [
+                        dict(shared, chainId=8453),
+                        task(
+                            "d",
+                            "poster-3",
+                            "2026-12-30T11:00:00Z",
+                            chain=8453,
+                            reward=1_000_000,
+                        ),
+                    ],
+                    "hasMore": False,
+                    "nextCursor": None,
+                },
             ],
         }
         og = types.SimpleNamespace(build=mock.Mock())
@@ -120,8 +171,9 @@ class TestMain(unittest.TestCase):
         self.assertEqual(combined["tasksReturnedTempo"], 3)
         self.assertEqual(combined["tasksReturnedBase"], 2)
         self.assertEqual(combined["distinctPosters"], 3)
-        self.assertEqual(combined["topPosters"][0],
-                         {"requester": "poster-1", "tasks": 2})
+        self.assertEqual(
+            combined["topPosters"][0], {"requester": "poster-1", "tasks": 2}
+        )
         self.assertEqual(combined["top1Share"], 0.5)
         self.assertEqual(combined["oneTaskPosters"], 2)
         self.assertEqual(combined["completed"], 4)
@@ -133,12 +185,14 @@ class TestMain(unittest.TestCase):
         self.assertEqual(combined["created30d"], 5)
         self.assertEqual(combined["busiestDay"], "Monday")
         self.assertEqual(combined["busiestHourUtc"], 9)
-        self.assertEqual(combined["peakCell"],
-                         {"day": "Monday", "hourUtc": 9, "count": 5})
+        self.assertEqual(
+            combined["peakCell"], {"day": "Monday", "hourUtc": 9, "count": 5}
+        )
         # Newest open first; title is the first description line only.
         newest = combined["newestOpen"]
-        self.assertEqual([r["referenceCode"] for r in newest],
-                         ["REF-d", "REF-c", "REF-a"])
+        self.assertEqual(
+            [r["referenceCode"] for r in newest], ["REF-d", "REF-c", "REF-a"]
+        )
         self.assertEqual(newest[2]["title"], "Title line")
         self.assertEqual(newest[1]["title"], "")
         self.assertEqual(newest[0]["rewardUsd"], 1.0)
@@ -151,9 +205,16 @@ class TestMain(unittest.TestCase):
         previous = {"combined": {"totalTasks": 1000}}
         with open(self.out, "w") as fh:
             json.dump(previous, fh)
-        tasks = {cid: [{"tasks": [task("only", "p", "2026-12-30T00:00:00Z")],
-                        "hasMore": False, "nextCursor": None}]
-                 for cid in ("4217", "8453")}
+        tasks = {
+            cid: [
+                {
+                    "tasks": [task("only", "p", "2026-12-30T00:00:00Z")],
+                    "hasMore": False,
+                    "nextCursor": None,
+                }
+            ]
+            for cid in ("4217", "8453")
+        }
         with mock.patch.object(fetch, "get", fake_api(tasks)):
             with self.assertRaises(SystemExit) as ctx:
                 fetch.main()
@@ -168,38 +229,61 @@ class TestMain(unittest.TestCase):
                 fetch.main()
 
     def test_og_failure_never_breaks_the_data_write(self):
-        tasks = {cid: [{"tasks": [task("x", "p", "2026-12-30T00:00:00Z")],
-                        "hasMore": False, "nextCursor": None}]
-                 for cid in ("4217", "8453")}
+        tasks = {
+            cid: [
+                {
+                    "tasks": [task("x", "p", "2026-12-30T00:00:00Z")],
+                    "hasMore": False,
+                    "nextCursor": None,
+                }
+            ]
+            for cid in ("4217", "8453")
+        }
         og = types.SimpleNamespace(
-            build=mock.Mock(side_effect=RuntimeError("no fonts")))
+            build=mock.Mock(side_effect=RuntimeError("no fonts"))
+        )
         data, _ = self.run_main(tasks, og_module=og)
         self.assertEqual(data["combined"]["totalTasks"], 1)
 
     def test_main_handles_dict_timeseries_empty_heatmap_and_zero_denominators(self):
-        tasks = {cid: [{"tasks": [task("t1", "p1", "2026-12-30T00:00:00Z")],
-                        "hasMore": True, "nextCursor": None}]
-                 for cid in ("4217", "8453")}
+        tasks = {
+            cid: [
+                {
+                    "tasks": [task("t1", "p1", "2026-12-30T00:00:00Z")],
+                    "hasMore": True,
+                    "nextCursor": None,
+                }
+            ]
+            for cid in ("4217", "8453")
+        }
         base_get = fake_api(tasks)
 
         def custom_get(path):
             if "range=30d&bucket=day" in path:
                 return {
-                    "2026-12-29": {"rewardVolume": 0, "paidVolume": 0,
-                                   "tasksCreated": 1, "completedTasks": 0,
-                                   "settlements": 0},
+                    "2026-12-29": {
+                        "rewardVolume": 0,
+                        "paidVolume": 0,
+                        "tasksCreated": 1,
+                        "completedTasks": 0,
+                        "settlements": 0,
+                    },
                     "meta": "ignored",
                 }
             if path.startswith("/api/stats/breakdowns"):
-                return {"status": [{"status": "open", "count": 1}],
-                        "mode": [{"mode": "bounty", "count": 1}]}
+                return {
+                    "status": [{"status": "open", "count": 1}],
+                    "mode": [{"mode": "bounty", "count": 1}],
+                }
             if "dimension=hourOfWeek" in path:
                 return {"cells": []}
             return base_get(path)
 
         og = types.SimpleNamespace(build=mock.Mock())
-        with mock.patch.object(fetch, "get", custom_get), \
-                mock.patch.dict(sys.modules, {"make_og": og}):
+        with (
+            mock.patch.object(fetch, "get", custom_get),
+            mock.patch.dict(sys.modules, {"make_og": og}),
+        ):
             fetch.main()
         with open(self.out) as fh:
             data = json.load(fh)
@@ -217,13 +301,15 @@ class TestMain(unittest.TestCase):
     def test_main_caps_posters_weeks_open_tasks_and_title_length(self):
         # 105 open tasks across 30 distinct weeks + a long first description line.
         from datetime import datetime, timedelta, timezone
+
         start = datetime(2026, 1, 5, 12, 0, tzinfo=timezone.utc)
         many = []
         for i in range(105):
             created = (start + timedelta(days=i * 2)).isoformat().replace("+00:00", "Z")
             desc = ("A" * 150) + "\nsecond line" if i == 104 else f"Task {i}"
-            many.append(task(f"id-{i:03d}", f"poster-{i % 12}", created,
-                             description=desc))
+            many.append(
+                task(f"id-{i:03d}", f"poster-{i % 12}", created, description=desc)
+            )
         tasks = {
             "4217": [{"tasks": many, "hasMore": False, "nextCursor": None}],
             "8453": [{"tasks": [], "hasMore": False, "nextCursor": None}],
@@ -243,9 +329,16 @@ class TestMain(unittest.TestCase):
         os.makedirs(os.path.dirname(self.out))
         with open(self.out, "w") as fh:
             fh.write("{not valid json")
-        tasks = {cid: [{"tasks": [task("x", "p", "2026-12-30T00:00:00Z")],
-                        "hasMore": False, "nextCursor": None}]
-                 for cid in ("4217", "8453")}
+        tasks = {
+            cid: [
+                {
+                    "tasks": [task("x", "p", "2026-12-30T00:00:00Z")],
+                    "hasMore": False,
+                    "nextCursor": None,
+                }
+            ]
+            for cid in ("4217", "8453")
+        }
         og = types.SimpleNamespace(build=mock.Mock())
         data, _ = self.run_main(tasks, og_module=og)
         self.assertEqual(data["combined"]["totalTasks"], 1)
@@ -262,21 +355,24 @@ class TestGet(unittest.TestCase):
                 raise effect
             return types.SimpleNamespace(stdout=json.dumps(effect))
 
-        with mock.patch.object(fetch.subprocess, "run", fake_run), \
-                mock.patch.object(fetch.time, "sleep", lambda s: None):
+        with (
+            mock.patch.object(fetch.subprocess, "run", fake_run),
+            mock.patch.object(fetch.time, "sleep", lambda s: None),
+        ):
             return fetch.get("/api/tasks?chainId=4217"), calls
 
     def test_get_returns_payload(self):
         payload, calls = self.run_get([{"tasks": []}])
         self.assertEqual(payload, {"tasks": []})
-        self.assertIn("https://api.taskmarket.dev/api/tasks?chainId=4217",
-                      calls[0])
+        self.assertIn("https://api.taskmarket.dev/api/tasks?chainId=4217", calls[0])
 
     def test_get_retries_rate_limit_payload_then_succeeds(self):
-        payload, calls = self.run_get([
-            {"error": "slow down", "code": "TOO_MANY_REQUESTS"},
-            {"tasks": [1]},
-        ])
+        payload, calls = self.run_get(
+            [
+                {"error": "slow down", "code": "TOO_MANY_REQUESTS"},
+                {"tasks": [1]},
+            ]
+        )
         self.assertEqual(payload, {"tasks": [1]})
         self.assertEqual(len(calls), 2)
 
@@ -287,8 +383,10 @@ class TestGet(unittest.TestCase):
         def fake_run(cmd, **kwargs):
             raise boom
 
-        with mock.patch.object(fetch.subprocess, "run", fake_run), \
-                mock.patch.object(fetch.time, "sleep", sleeps.append):
+        with (
+            mock.patch.object(fetch.subprocess, "run", fake_run),
+            mock.patch.object(fetch.time, "sleep", sleeps.append),
+        ):
             with self.assertRaises(subprocess.CalledProcessError):
                 fetch.get("/api/tasks?chainId=4217")
         self.assertEqual(sleeps, [5, 10, 20, 40])
@@ -297,8 +395,10 @@ class TestGet(unittest.TestCase):
         def fake_run(cmd, **kwargs):
             return types.SimpleNamespace(stdout="<html>502</html>")
 
-        with mock.patch.object(fetch.subprocess, "run", fake_run), \
-                mock.patch.object(fetch.time, "sleep", lambda s: None):
+        with (
+            mock.patch.object(fetch.subprocess, "run", fake_run),
+            mock.patch.object(fetch.time, "sleep", lambda s: None),
+        ):
             with self.assertRaises(json.JSONDecodeError):
                 fetch.get("/api/tasks?chainId=4217")
 

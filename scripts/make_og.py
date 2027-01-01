@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Render og.png (1200x630) from the fetched data — brand kit colours, live numbers."""
+
 import atexit
 import os
 import shutil
 import tempfile
+
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -24,8 +26,10 @@ def font_dir():
 
 
 def font(name, size):
-    for p in (os.path.join(font_dir(), name),
-              os.path.join(ROOT, "fonts", name.replace(".ttf", ".woff2"))):
+    for p in (
+        os.path.join(font_dir(), name),
+        os.path.join(ROOT, "fonts", name.replace(".ttf", ".woff2")),
+    ):
         try:
             return ImageFont.truetype(p, size)
         except Exception:
@@ -36,9 +40,14 @@ def font(name, size):
 def ensure_fonts():
     tmp = font_dir()
     import urllib.request
+
     base = "https://gist.githubusercontent.com/ponderingdemocritus/05b7371bb286ab09c9f3f26bc2af9636/raw/"
-    for f in ("InstrumentSerif-Regular.ttf", "InstrumentSerif-Italic.ttf",
-              "InterTight-Variable.ttf", "DepartureMono-Regular.otf"):
+    for f in (
+        "InstrumentSerif-Regular.ttf",
+        "InstrumentSerif-Italic.ttf",
+        "InterTight-Variable.ttf",
+        "DepartureMono-Regular.otf",
+    ):
         p = os.path.join(tmp, f)
         if not os.path.exists(p):
             urllib.request.urlretrieve(base + f, p)
@@ -63,10 +72,19 @@ def build(data):
     d = ImageDraw.Draw(img)
     mark = Image.open(os.path.join(ROOT, "mark.png")).convert("RGBA").resize((92, 92))
     img.paste(mark, (56, 48), mark)
-    serif = lambda s: font("InstrumentSerif-Regular.ttf", s)
-    serif_it = lambda s: font("InstrumentSerif-Italic.ttf", s)
-    sans = lambda s: font("InterTight-Variable.ttf", s)
-    mono = lambda s: font("DepartureMono-Regular.otf", s)
+
+    def serif(s):
+        return font("InstrumentSerif-Regular.ttf", s)
+
+    def serif_it(s):
+        return font("InstrumentSerif-Italic.ttf", s)
+
+    def sans(s):
+        return font("InterTight-Variable.ttf", s)
+
+    def mono(s):
+        return font("DepartureMono-Regular.otf", s)
+
     d.text((168, 62), "taskmarket", font=serif(54), fill=(239, 233, 226))
     d.text((168, 122), "live market visualizer", font=sans(26), fill=(176, 167, 157))
     d.text((56, 210), "Paid work for", font=serif(96), fill=(239, 233, 226))

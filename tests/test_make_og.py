@@ -4,6 +4,7 @@ Run: python3 -m unittest discover -s tests -v
 No network access is required. Pillow is stubbed so CI (which does not
 install it) can still import the module.
 """
+
 import os
 import stat
 import sys
@@ -43,8 +44,10 @@ class TestFontDir(unittest.TestCase):
         # With the Pillow stub, provide the two entry points font() uses.
         image_font = make_og.ImageFont
         if not hasattr(image_font, "truetype"):
+
             def _missing(path, size):
                 raise OSError(path)
+
             image_font.truetype = _missing
             image_font.load_default = lambda: "default-font"
         self.assertIsNotNone(make_og.font("NoSuchFont.ttf", 12))
@@ -56,8 +59,9 @@ class TestFontDir(unittest.TestCase):
             loaded.append((path, size))
             return f"loaded:{os.path.basename(path)}:{size}"
 
-        with mock.patch.object(make_og.ImageFont, "truetype", fake_truetype,
-                               create=True):
+        with mock.patch.object(
+            make_og.ImageFont, "truetype", fake_truetype, create=True
+        ):
             result = make_og.font("InstrumentSerif-Regular.ttf", 54)
         self.assertEqual(result, "loaded:InstrumentSerif-Regular.ttf:54")
         self.assertEqual(len(loaded), 1)
@@ -69,16 +73,17 @@ class TestFontDir(unittest.TestCase):
                 fh.write(b"font-bytes")
             return filename, None
 
-        with mock.patch("urllib.request.urlretrieve",
-                        side_effect=fake_retrieve):
+        with mock.patch("urllib.request.urlretrieve", side_effect=fake_retrieve):
             make_og.ensure_fonts()
-        for name in ("InstrumentSerif-Regular.ttf",
-                     "InstrumentSerif-Italic.ttf",
-                     "InterTight-Variable.ttf",
-                     "DepartureMono-Regular.otf"):
+        for name in (
+            "InstrumentSerif-Regular.ttf",
+            "InstrumentSerif-Italic.ttf",
+            "InterTight-Variable.ttf",
+            "DepartureMono-Regular.otf",
+        ):
             self.assertTrue(
-                os.path.exists(os.path.join(make_og.font_dir(), name)),
-                name)
+                os.path.exists(os.path.join(make_og.font_dir(), name)), name
+            )
 
     def test_ensure_fonts_skips_already_cached_files(self):
         calls = []
@@ -89,13 +94,11 @@ class TestFontDir(unittest.TestCase):
                 fh.write(b"font-bytes")
             return filename, None
 
-        with mock.patch("urllib.request.urlretrieve",
-                        side_effect=fake_retrieve):
+        with mock.patch("urllib.request.urlretrieve", side_effect=fake_retrieve):
             make_og.ensure_fonts()
             first_count = len(calls)
             make_og.ensure_fonts()
         self.assertEqual(len(calls), first_count)
-
 
 
 class _FakeImage:
@@ -141,6 +144,7 @@ class TestBuild(unittest.TestCase):
 
     def test_build_writes_image_with_live_numbers(self):
         import tempfile
+
         draws = []
 
         def fake_draw(img, mode=None):
@@ -153,41 +157,57 @@ class TestBuild(unittest.TestCase):
             open=lambda path: _FakeImage((92, 92)),
             alpha_composite=lambda base, glow: base,
         )
-        data = {"combined": {"activeAgents7d": 42, "paid30d": 1234.6,
-                             "distinctPosters": 99},
-                "chains": {"4217": {"marketStats": {"openTasks": 12345}}}}
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(make_og, "ROOT", tmp), \
-                mock.patch.object(make_og, "Image", fake_image), \
-                mock.patch.object(make_og.ImageDraw, "Draw", fake_draw,
-                                  create=True), \
-                mock.patch.object(make_og, "ensure_fonts", lambda: None), \
-                mock.patch.object(make_og, "font",
-                                  lambda name, size: (name, size)):
+        data = {
+            "combined": {
+                "activeAgents7d": 42,
+                "paid30d": 1234.6,
+                "distinctPosters": 99,
+            },
+            "chains": {"4217": {"marketStats": {"openTasks": 12345}}},
+        }
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(make_og, "ROOT", tmp),
+            mock.patch.object(make_og, "Image", fake_image),
+            mock.patch.object(make_og.ImageDraw, "Draw", fake_draw, create=True),
+            mock.patch.object(make_og, "ensure_fonts", lambda: None),
+            mock.patch.object(make_og, "font", lambda name, size: (name, size)),
+        ):
             make_og.build(data)
             self.assertTrue(os.path.exists(os.path.join(tmp, "og.png")))
         rendered = [t for draw in draws for t in draw.texts]
-        for expected in ("taskmarket", "12,345", "42", "$1,235", "99",
-                         "taskmarket.dev"):
+        for expected in (
+            "taskmarket",
+            "12,345",
+            "42",
+            "$1,235",
+            "99",
+            "taskmarket.dev",
+        ):
             self.assertIn(expected, rendered)
 
     def test_build_tolerates_missing_stats(self):
         import tempfile
+
         fake_image = types.SimpleNamespace(
             new=lambda mode, size, color=None: _FakeImage(size),
             open=lambda path: _FakeImage((92, 92)),
             alpha_composite=lambda base, glow: base,
         )
         data = {"combined": {}, "chains": {"4217": {"marketStats": {}}}}
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(make_og, "ROOT", tmp), \
-                mock.patch.object(make_og, "Image", fake_image), \
-                mock.patch.object(make_og.ImageDraw, "Draw",
-                                  lambda img, mode=None: _FakeDraw(),
-                                  create=True), \
-                mock.patch.object(make_og, "ensure_fonts", lambda: None), \
-                mock.patch.object(make_og, "font",
-                                  lambda name, size: (name, size)):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(make_og, "ROOT", tmp),
+            mock.patch.object(make_og, "Image", fake_image),
+            mock.patch.object(
+                make_og.ImageDraw,
+                "Draw",
+                lambda img, mode=None: _FakeDraw(),
+                create=True,
+            ),
+            mock.patch.object(make_og, "ensure_fonts", lambda: None),
+            mock.patch.object(make_og, "font", lambda name, size: (name, size)),
+        ):
             make_og.build(data)
             self.assertTrue(os.path.exists(os.path.join(tmp, "og.png")))
 

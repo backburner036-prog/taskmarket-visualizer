@@ -3,6 +3,7 @@
 Run: python3 -m unittest discover -s tests -v
 No network access is required.
 """
+
 import json
 import os
 import sys
@@ -52,10 +53,12 @@ class TestChains(unittest.TestCase):
 
 class TestPartialFetchGuards(unittest.TestCase):
     def test_rate_limit_payload_is_error(self):
-        payload = {"message": "Public read capacity reached; retry shortly",
-                   "code": "TOO_MANY_REQUESTS",
-                   "data": {"code": "TOO_MANY_REQUESTS", "httpStatus": 429},
-                   "error": "Public read capacity reached; retry shortly"}
+        payload = {
+            "message": "Public read capacity reached; retry shortly",
+            "code": "TOO_MANY_REQUESTS",
+            "data": {"code": "TOO_MANY_REQUESTS", "httpStatus": 429},
+            "error": "Public read capacity reached; retry shortly",
+        }
         self.assertTrue(fetch.is_error_payload(payload))
 
     def test_real_payloads_are_not_errors(self):
@@ -92,23 +95,34 @@ class TestCommittedSnapshot(unittest.TestCase):
             cls.data = json.load(fh)
 
     def test_fetched_at_parses(self):
-        parsed = datetime.fromisoformat(
-            self.data["fetchedAt"].replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(self.data["fetchedAt"].replace("Z", "+00:00"))
         self.assertIsNotNone(parsed.tzinfo)
 
     def test_chains_shape(self):
         for cid in ("4217", "8453"):
             chain = self.data["chains"][cid]
-            for key in ("marketStats", "breakdowns", "timeSeries",
-                        "heatmapHourOfWeek", "activityFeed"):
+            for key in (
+                "marketStats",
+                "breakdowns",
+                "timeSeries",
+                "heatmapHourOfWeek",
+                "activityFeed",
+            ):
                 self.assertIn(key, chain, f"chain {cid} missing {key}")
             for key in ("registeredWorkers", "activeAgents7d", "openTasks"):
                 self.assertIn(key, chain["marketStats"])
 
     def test_combined_shape(self):
         combined = self.data["combined"]
-        for key in ("totalTasks", "distinctPosters", "postersPerWeek",
-                    "topPosters", "putUp30d", "paid30d", "newestOpen"):
+        for key in (
+            "totalTasks",
+            "distinctPosters",
+            "postersPerWeek",
+            "topPosters",
+            "putUp30d",
+            "paid30d",
+            "newestOpen",
+        ):
             self.assertIn(key, combined)
 
     def test_open_tasks_shape(self):
@@ -117,8 +131,15 @@ class TestCommittedSnapshot(unittest.TestCase):
         self.assertGreater(len(rows), 12)
         self.assertLessEqual(len(rows), 100)
         for row in rows:
-            for key in ("referenceCode", "title", "mode", "chainId",
-                        "rewardUsd", "createdAt", "requester"):
+            for key in (
+                "referenceCode",
+                "title",
+                "mode",
+                "chainId",
+                "rewardUsd",
+                "createdAt",
+                "requester",
+            ):
                 self.assertIn(key, row)
             self.assertIn(row["chainId"], (4217, 8453))
             self.assertGreaterEqual(row["rewardUsd"], 0)
@@ -137,8 +158,7 @@ class TestRepoGuards(unittest.TestCase):
     def test_readme_credits_sponsor(self):
         with open(os.path.join(ROOT, "README.md")) as fh:
             readme = fh.read()
-        self.assertIn("Sponsored by [Sandcovery](https://www.sandcovery.com).",
-                      readme)
+        self.assertIn("Sponsored by [Sandcovery](https://www.sandcovery.com).", readme)
 
     def test_mit_license_present(self):
         with open(os.path.join(ROOT, "LICENSE")) as fh:
