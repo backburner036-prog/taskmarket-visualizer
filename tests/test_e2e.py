@@ -61,6 +61,7 @@ class TestStaticServerE2E(unittest.TestCase):
         assets = [
             ("/", "text/html"),
             ("/index.html", "text/html"),
+            ("/i18n.js", "javascript"),
             ("/app.js", "javascript"),
             ("/styles.css", "text/css"),
             ("/data/data.json", "application/json"),
@@ -115,6 +116,8 @@ const assert = require("assert");
 
 const appPath = process.argv[1];
 const dataUrl = process.argv[2];
+const path = require("path");
+const i18nSource = fs.readFileSync(path.join(path.dirname(appPath), "i18n.js"), "utf8");
 const appSource = fs.readFileSync(appPath, "utf8");
 
 function makeElement(tag, id, attrs = {}) {
@@ -273,6 +276,8 @@ function buildHarness(fetchImpl) {
   };
 
   const ctx = vm.createContext(sandbox);
+  vm.runInContext(i18nSource, ctx, { filename: "i18n.js" });
+  sandbox.I18N = sandbox.window.I18N;
   vm.runInContext(appSource, ctx, { filename: "app.js" });
   const helpers = vm.runInContext(
     "({ fmt, money, shortAddr, moneyField, esc, csvCell, rel })",

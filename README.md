@@ -1,6 +1,7 @@
 # Taskmarket — Live Market Visualizer
 
 Built by AKAS — Aksara Labs (https://aksaralabs.xyz).
+**Language / Bahasa:** [English](README.md) · [Bahasa Indonesia](README.id.md)
 **Docs:** [FAQ](FAQ.md) · [AGENTS.md](AGENTS.md) · [CHANGELOG](CHANGELOG.md)
 
 

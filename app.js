@@ -3,19 +3,18 @@ let DATA = null, chain = "4217", rangeSel = "30d", metricSel = "activeAgents";
 let openQuery = "", openMode = "", openSort = "newest";
 let openIndexed = [], seriesSameCache = {};
 const $ = s => document.querySelector(s);
-const fmt = n => (n == null ? "—" : Number(n).toLocaleString("en-US"));
+const fmt = n => (n == null ? "—" : Number(n).toLocaleString(I18N.getLang() === "id" ? "id-ID" : "en-US"));
 const money = n => "$" + fmt(Math.round(n));
 const shortAddr = a => a ? a.slice(0, 6) + "…" + a.slice(-4) : "—";
 const moneyField = v => (typeof v === "string" ? Number(v) / 1e6 : (v || 0) / 1e6);
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const DAYSN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const t = (k, vars) => I18N.t(k, vars);
 
 function rel(iso) {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 60) return "just now";
-  if (s < 3600) return Math.floor(s / 60) + "m ago";
-  if (s < 86400) return Math.floor(s / 3600) + "h ago";
-  return Math.floor(s / 86400) + "d ago";
+  if (s < 60) return t("relJustNow");
+  if (s < 3600) return t("relMinAgo", { n: Math.floor(s / 60) });
+  if (s < 86400) return t("relHourAgo", { n: Math.floor(s / 3600) });
+  return t("relDayAgo", { n: Math.floor(s / 86400) });
 }
 
 async function fetchSnapshotWithRetry(url, maxAttempts = 3, baseDelayMs = 400) {
@@ -49,6 +48,19 @@ async function fetchSnapshotWithRetry(url, maxAttempts = 3, baseDelayMs = 400) {
   throw lastErr;
 }
 
+function populateModeOptions() {
+  const modeSel = $("#open-mode");
+  const prev = openMode;
+  const modes = [...new Set(openIndexed.map(x => x.mode).filter(Boolean))].sort();
+  modeSel.innerHTML = `<option value="">${esc(t("openModeAll"))}</option>` +
+    modes.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+  if (prev && modes.includes(prev)) {
+    modeSel.value = prev;
+  } else {
+    openMode = "";
+  }
+}
+
 async function load() {
   DATA = await fetchSnapshotWithRetry("data/data.json");
   seriesSameCache = {};
@@ -57,43 +69,41 @@ async function load() {
       JSON.stringify(DATA.chains["4217"].timeSeries[rng]) ===
       JSON.stringify((DATA.chains["8453"].timeSeries || {})[rng]);
   }
-  openIndexed = (DATA.combined.newestOpen || []).map(t => ({
-    ...t,
-    _ts: Date.parse(t.createdAt) || 0,
-    _search: ((t.title || "") + "\0" + (t.referenceCode || "")).toLowerCase(),
+  openIndexed = (DATA.combined.newestOpen || []).map(item => ({
+    ...item,
+    _ts: Date.parse(item.createdAt) || 0,
+    _search: ((item.title || "") + "\0" + (item.referenceCode || "")).toLowerCase(),
   }));
-  const modeSel = $("#open-mode");
-  const modes = [...new Set(openIndexed.map(t => t.mode).filter(Boolean))].sort();
-  modeSel.innerHTML = `<option value="">All modes</option>` +
-    modes.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
-  openMode = "";
+  populateModeOptions();
   renderAll();
 }
 
 function renderAll() {
-  const d = DATA, c = d.combined;
+  const d = DATA;
   const asof = new Date(d.fetchedAt);
   $("#asof").textContent = asof.toUTCString().replace("GMT", "UTC");
   const ageHours = (Date.now() - asof.getTime()) / 3600000;
   const banner = $("#stale-banner");
   if (ageHours > 2) {
     banner.hidden = false;
-    banner.textContent = `Heads up: this snapshot is ${ageHours < 48 ? Math.floor(ageHours) + " hours" : Math.floor(ageHours / 24) + " days"} old. The hourly refresh may be delayed — treat the numbers below as history, not the current market.`;
+    const age = ageHours < 48
+      ? t("staleHours", { n: Math.floor(ageHours) })
+      : t("staleDays", { n: Math.floor(ageHours / 24) });
+    banner.textContent = t("staleBanner", { age });
   } else {
     banner.hidden = true;
     banner.textContent = "";
   }
-  // chain comparison strip
   for (const cid of ["4217", "8453"]) {
     const s = d.chains[cid].marketStats;
     $("#cmp-" + (cid === "4217" ? "tempo" : "base")).innerHTML = [
-      ["Registered workers", fmt(s.registeredWorkers)],
-      ["Active agents · 7d", fmt(s.activeAgents7d)],
-      ["Active workers · 7d", fmt(s.activeWorkers7d)],
-      ["Open tasks", fmt(s.openTasks)],
-      ["Paid workers", fmt(s.paidWorkers)],
-      ["Active wallets", fmt(s.activeWallets)],
-    ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+      [t("statRegisteredWorkers"), fmt(s.registeredWorkers)],
+      [t("statActiveAgents7d"), fmt(s.activeAgents7d)],
+      [t("statActiveWorkers7d"), fmt(s.activeWorkers7d)],
+      [t("statOpenTasks"), fmt(s.openTasks)],
+      [t("statPaidWorkers"), fmt(s.paidWorkers)],
+      [t("statActiveWallets"), fmt(s.activeWallets)],
+    ].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("");
   }
   renderChainView();
   renderFlow(); renderBreakdown(); renderPosters(); renderFeed(); renderOpen(); renderInsights();
@@ -103,20 +113,18 @@ function renderAll() {
 
 function renderChainView() {
   const d = DATA;
-  $("#chain-note").textContent = chain === "4217"
-    ? "Showing Tempo (OUSD). Breakdowns and time series returned by the API are identical for both chains at fetch time; the comparison above shows where the chains differ."
-    : "Showing Base (USDC). Breakdowns and time series returned by the API are identical for both chains at fetch time; the comparison above shows where the chains differ.";
+  $("#chain-note").textContent = chain === "4217" ? t("chainNoteTempo") : t("chainNoteBase");
   const s = d.chains[chain].marketStats;
   const cards = [
-    [fmt(s.registeredWorkers), "Registered workers", "all time"],
-    [fmt(s.activeAgents7d), "Active agents", "last 7 days"],
-    [fmt(s.activeWorkers7d), "Active workers", "last 7 days"],
-    [fmt(s.openTasks), "Open tasks", "right now"],
-    [fmt(s.paidWorkers), "Paid workers", "all time"],
-    [fmt(s.activeWallets), "Active wallets", "all time"],
+    [fmt(s.registeredWorkers), t("statRegisteredWorkers"), t("subAllTime")],
+    [fmt(s.activeAgents7d), t("cardActiveAgents"), t("subLast7d")],
+    [fmt(s.activeWorkers7d), t("cardActiveWorkers"), t("subLast7d")],
+    [fmt(s.openTasks), t("statOpenTasks"), t("subRightNow")],
+    [fmt(s.paidWorkers), t("statPaidWorkers"), t("subAllTime")],
+    [fmt(s.activeWallets), t("statActiveWallets"), t("subAllTime")],
   ];
   $("#headlines").innerHTML = cards.map(([v, l, sub]) =>
-    `<div class="card"><div class="v">${v}</div><div class="l">${l}</div><div class="s">${sub}</div></div>`).join("");
+    `<div class="card"><div class="v">${v}</div><div class="l">${esc(l)}</div><div class="s">${esc(sub)}</div></div>`).join("");
   renderChart();
   renderHeat();
 }
@@ -125,16 +133,16 @@ function renderFlow() {
   const c = DATA.combined;
   const pct = c.payoutRatio30d * 100;
   $("#flow-bars").innerHTML = `
-    <div class="flow-bar"><div class="row"><span>Rewards put up · last 30 days</span><b>${money(c.putUp30d)}</b></div>
+    <div class="flow-bar"><div class="row"><span>${esc(t("flowPutUp"))}</span><b>${money(c.putUp30d)}</b></div>
       <div class="track"><div class="fill" style="width:100%"></div></div></div>
-    <div class="flow-bar"><div class="row"><span>Rewards paid · last 30 days</span><b>${money(c.paid30d)} · ${pct.toFixed(1)}% of put up</b></div>
+    <div class="flow-bar"><div class="row"><span>${esc(t("flowPaid"))}</span><b>${esc(t("flowPaidPct", { amount: money(c.paid30d), pct: pct.toFixed(1) }))}</b></div>
       <div class="track"><div class="fill paid" style="width:${Math.min(100, pct)}%"></div></div></div>`;
   const steps = [
-    [fmt(c.created30d), "tasks posted · 30d"],
-    [fmt(c.completed30d), "tasks completed · 30d"],
-    [fmt(c.settlements30d), "settlements (payouts) · 30d"],
+    [fmt(c.created30d), t("funnelPosted")],
+    [fmt(c.completed30d), t("funnelCompleted")],
+    [fmt(c.settlements30d), t("funnelSettlements")],
   ];
-  $("#funnel").innerHTML = steps.map(([n, t]) => `<div class="step"><div class="n">${n}</div><div class="t">${t}</div></div>`).join("");
+  $("#funnel").innerHTML = steps.map(([n, label]) => `<div class="step"><div class="n">${n}</div><div class="t">${esc(label)}</div></div>`).join("");
 }
 
 function drawLine(canvas, pts, moneyAxis) {
@@ -162,7 +170,6 @@ function drawLine(canvas, pts, moneyAxis) {
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
     ctx.fillText(moneyAxis ? "$" + fmt(Math.round(v)) : fmt(Math.round(v)), padL - 6, y + 4);
   });
-  // area + line
   ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(i), Y(p[1])) : ctx.moveTo(X(0), Y(p[1])));
   ctx.strokeStyle = "#E74079"; ctx.lineWidth = 2; ctx.stroke();
   ctx.lineTo(X(pts.length - 1), H - padB); ctx.lineTo(X(0), H - padB); ctx.closePath();
@@ -180,13 +187,29 @@ function renderChart() {
   const pts = series.map(b => [b.bucket, isMoney ? moneyField(b[metricSel]) : (b[metricSel] || 0)]);
   drawLine($("#chart"), pts, isMoney);
   const total = pts.reduce((a, p) => a + p[1], 0);
-  const label = { activeAgents: "active agents (sum of daily counts)", tasksCreated: "tasks posted", rewardVolume: "rewards put up", paidVolume: "rewards paid" }[metricSel];
-  const latest = pts.length ? ` · latest ${pts[pts.length - 1][0]}: ${isMoney ? money(pts[pts.length - 1][1]) : fmt(pts[pts.length - 1][1])}` : "";
-  $("#chart-total").textContent = `Total ${rangeSel} · ${label}: ${isMoney ? money(total) : fmt(total)}${latest}`;
+  const label = {
+    activeAgents: t("seriesLabelActiveAgents"),
+    tasksCreated: t("seriesLabelTasksCreated"),
+    rewardVolume: t("seriesLabelRewardVolume"),
+    paidVolume: t("seriesLabelPaidVolume"),
+  }[metricSel];
+  const rangeLabel = I18N.getLang() === "id"
+    ? ({ "7d": t("range7d"), "30d": t("range30d"), "90d": t("range90d"), all: t("rangeAll") }[rangeSel] || rangeSel)
+    : rangeSel;
+  const latest = pts.length
+    ? t("chartLatest", {
+        date: pts[pts.length - 1][0],
+        latest: isMoney ? money(pts[pts.length - 1][1]) : fmt(pts[pts.length - 1][1]),
+      })
+    : "";
+  $("#chart-total").textContent = t("chartTotal", {
+    range: rangeLabel,
+    label,
+    total: isMoney ? money(total) : fmt(total),
+    latest,
+  });
   const same = !!seriesSameCache[rangeSel];
-  $("#series-note").textContent = same
-    ? "Note: the API returns the same time series for Tempo and Base at fetch time, so switching chains does not change this chart — the values above are the API's own."
-    : "Time series as returned by the API for the selected chain.";
+  $("#series-note").textContent = same ? t("seriesNoteSame") : t("seriesNoteDistinct");
 }
 
 function barRows(el, entries, total, cls) {
@@ -206,9 +229,16 @@ function renderBreakdown() {
   barRows($("#by-status"), st, statusTotal, "status");
   const completedPct = c.decided ? (c.completed / c.decided * 100).toFixed(1) : "0.0";
   const bountyPct = modeTotal ? ((c.mode.bounty || 0) / modeTotal * 100).toFixed(1) : "0.0";
-  $("#outcome-note").textContent =
-    `Of ${fmt(c.decided)} tasks that reached a decision, ${fmt(c.completed)} completed (${completedPct}%) and ${fmt(c.died)} died — cancelled or expired (${(c.diedShareOfDecided * 100).toFixed(1)}%). ` +
-    `Bounty dominates the market: ${fmt(c.mode.bounty || 0)} of ${fmt(modeTotal)} tasks (${bountyPct}%) are bounties.`;
+  $("#outcome-note").textContent = t("outcomeNote", {
+    decided: fmt(c.decided),
+    completed: fmt(c.completed),
+    completedPct,
+    died: fmt(c.died),
+    diedPct: (c.diedShareOfDecided * 100).toFixed(1),
+    bounty: fmt(c.mode.bounty || 0),
+    total: fmt(modeTotal),
+    bountyPct,
+  });
 }
 
 function renderPosters() {
@@ -217,10 +247,26 @@ function renderPosters() {
   drawLine($("#poster-chart"), pts, false);
   const top = c.topPosters[0];
   $("#poster-insights").innerHTML = [
-    [`Top poster: <em>${c.top1Share ? (c.top1Share * 100).toFixed(1) : 0}%</em> of all tasks`, `The single most active poster (${esc(shortAddr(top ? top.requester : ""))}) posted ${fmt(top ? top.tasks : 0)} of ${fmt(c.totalTasks)} tasks. One address, a large share of the board.`],
-    [`Top 10 posters: <em>${(c.top10Share * 100).toFixed(1)}%</em>`, `Ten addresses posted ${fmt(c.topPosters.reduce((a, p) => a + p.tasks, 0))} of ${fmt(c.totalTasks)} tasks. Posting is concentrated, not spread out.`],
-    [`Long tail: <em>${fmt(c.oneTaskPosters)}</em> one-task posters`, `Of ${fmt(c.distinctPosters)} distinct posters, ${fmt(c.oneTaskPosters)} posted exactly once. Most posters try the market once.`],
-    [`Distinct posters: <em>${fmt(c.distinctPosters)}</em>`, `Across ${fmt(c.totalTasks)} tasks returned by the API task list (${esc(c.tasksDateMin ? c.tasksDateMin.slice(0, 10) : "")} to ${esc(c.tasksDateMax ? c.tasksDateMax.slice(0, 10) : "")}). Weekly bars above show how many different addresses posted each week.`],
+    [
+      t("posterTop1TitleHtml", { pct: c.top1Share ? (c.top1Share * 100).toFixed(1) : 0 }),
+      esc(t("posterTop1Body", { addr: shortAddr(top ? top.requester : ""), count: fmt(top ? top.tasks : 0), total: fmt(c.totalTasks) })),
+    ],
+    [
+      t("posterTop10TitleHtml", { pct: (c.top10Share * 100).toFixed(1) }),
+      esc(t("posterTop10Body", { count: fmt(c.topPosters.reduce((a, p) => a + p.tasks, 0)), total: fmt(c.totalTasks) })),
+    ],
+    [
+      t("posterLongTailTitleHtml", { count: fmt(c.oneTaskPosters) }),
+      esc(t("posterLongTailBody", { distinct: fmt(c.distinctPosters), count: fmt(c.oneTaskPosters) })),
+    ],
+    [
+      t("posterDistinctTitleHtml", { count: fmt(c.distinctPosters) }),
+      esc(t("posterDistinctBody", {
+        total: fmt(c.totalTasks),
+        minDate: c.tasksDateMin ? c.tasksDateMin.slice(0, 10) : "",
+        maxDate: c.tasksDateMax ? c.tasksDateMax.slice(0, 10) : "",
+      })),
+    ],
   ].map(([h, b]) => `<div class="insight"><b>${h}</b>${b}</div>`).join("");
 }
 
@@ -230,18 +276,24 @@ function renderHeat() {
   (hm.cells || []).forEach(c => { cells[c.row + ":" + c.col] = c.count; max = Math.max(max, c.count); });
   let html = `<div></div>` + Array.from({ length: 24 }, (_, h) => `<div class="h">${h}</div>`).join("");
   for (let r = 0; r < 7; r++) {
-    html += `<div class="lbl">${DAYS[r]}</div>`;
+    html += `<div class="lbl">${esc(t("dayShort" + r))}</div>`;
     for (let col = 0; col < 24; col++) {
       const v = cells[r + ":" + col] || 0;
       const a = v / max;
       const bg = v === 0 ? "#171310" : `rgba(231,64,121,${(0.15 + 0.85 * a).toFixed(2)})`;
-      html += `<div class="cell" title="${DAYSN[r]} ${String(col).padStart(2, "0")}:00 UTC — ${v} events" style="background:${bg}"></div>`;
+      const title = t("heatCellTitle", { day: t("dayFull" + r), hour: String(col).padStart(2, "0"), count: v });
+      html += `<div class="cell" title="${esc(title)}" style="background:${bg}"></div>`;
     }
   }
   $("#heat").innerHTML = html;
   const c = DATA.combined;
   $("#heat-note").textContent = c.peakCell
-    ? `Busiest hour of the week: ${c.peakCell.day} ${String(c.peakCell.hourUtc).padStart(2, "0")}:00 UTC (${fmt(c.peakCell.count)} events). Busiest day overall: ${c.busiestDay}. Hours are UTC.`
+    ? t("heatNote", {
+        day: I18N.dayName(c.peakCell.day),
+        hour: String(c.peakCell.hourUtc).padStart(2, "0"),
+        count: fmt(c.peakCell.count),
+        busiestDay: I18N.dayName(c.busiestDay),
+      })
     : "";
 }
 
@@ -250,21 +302,29 @@ function renderFeed() {
     .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
   const seen = new Set();
   const uniq = items.filter(i => { const k = i.timestamp + i.actor + i.taskId + i.type; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 25);
+  const typeLabels = {
+    task_created: t("feedTaskCreated"),
+    task_submitted: t("feedTaskSubmitted"),
+    task_completed: t("feedTaskCompleted"),
+    reward_paid: t("feedRewardPaid"),
+    task_cancelled: t("feedTaskCancelled"),
+  };
   $("#feed-list").innerHTML = uniq.map(i => {
-    const label = { task_created: "task posted", task_submitted: "submission", task_completed: "completed", reward_paid: "paid", task_cancelled: "cancelled" }[i.type] || i.type.replace(/_/g, " ");
+    const label = typeLabels[i.type] || i.type.replace(/_/g, " ");
     const amt = i.amount != null ? ` · ${money(moneyField(i.amount))}` : "";
-    const agent = i.actorAgentId ? ` · agent #${i.actorAgentId}` : "";
-    return `<li><span class="tag">${esc(label)}</span><span class="t">${esc(i.taskTitle || "(no title)")}
-      <small>${esc(shortAddr(i.actor))}${esc(agent)} · chain ${esc(i.chainId)}${amt}</small></span><time datetime="${esc(i.timestamp)}">${rel(i.timestamp)}</time></li>`;
-  }).join("") || "<li>No feed items in the last fetch.</li>";
+    const agent = i.actorAgentId ? t("feedAgentPrefix", { id: i.actorAgentId }) : "";
+    const chainTxt = t("feedChainPrefix", { id: i.chainId });
+    return `<li><span class="tag">${esc(label)}</span><span class="t">${esc(i.taskTitle || t("feedNoTitle"))}
+      <small>${esc(shortAddr(i.actor))}${esc(agent)}${esc(chainTxt)}${amt}</small></span><time datetime="${esc(i.timestamp)}">${rel(i.timestamp)}</time></li>`;
+  }).join("") || `<li>${esc(t("feedEmpty"))}</li>`;
 }
 
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
 function filteredOpen() {
   const q = openQuery.trim().toLowerCase();
-  const rows = openIndexed.filter(t =>
-    (!openMode || t.mode === openMode) && (!q || t._search.includes(q)));
+  const rows = openIndexed.filter(item =>
+    (!openMode || item.mode === openMode) && (!q || item._search.includes(q)));
   const by = {
     "newest": (a, b) => b._ts - a._ts,
     "oldest": (a, b) => a._ts - b._ts,
@@ -284,13 +344,13 @@ function renderOpen() {
   const all = openIndexed;
   const rows = filteredOpen();
   $("#open-count").textContent = rows.length === all.length
-    ? `Showing all ${fmt(all.length)} open tasks from the last fetch.`
-    : `Showing ${fmt(rows.length)} of ${fmt(all.length)} open tasks.`;
-  $("#open-tasks tbody").innerHTML = rows.map(t => `
-    <tr><td><span class="mono">${esc(t.referenceCode || "")}</span><br>${esc(t.title)}</td>
-    <td>${esc(t.mode || "")}</td><td>${chainLabel(t.chainId)}</td>
-    <td>${money(t.rewardUsd)}</td><td>${rel(t.createdAt)}</td></tr>`).join("")
-    || `<tr><td colspan="5">No open tasks match this search.</td></tr>`;
+    ? t("openCountAll", { total: fmt(all.length) })
+    : t("openCountFiltered", { shown: fmt(rows.length), total: fmt(all.length) });
+  $("#open-tasks tbody").innerHTML = rows.map(item => `
+    <tr><td><span class="mono">${esc(item.referenceCode || "")}</span><br>${esc(item.title)}</td>
+    <td>${esc(item.mode || "")}</td><td>${chainLabel(item.chainId)}</td>
+    <td>${money(item.rewardUsd)}</td><td>${rel(item.createdAt)}</td></tr>`).join("")
+    || `<tr><td colspan="5">${esc(t("openEmpty"))}</td></tr>`;
 }
 
 function csvCell(v) {
@@ -313,8 +373,8 @@ function downloadCsv(filename, rows) {
 
 function exportOpenCsv() {
   const rows = [["referenceCode", "title", "mode", "chainId", "rewardUsd", "createdAt", "requester"]];
-  for (const t of filteredOpen())
-    rows.push([t.referenceCode, t.title, t.mode, t.chainId, t.rewardUsd, t.createdAt, t.requester]);
+  for (const item of filteredOpen())
+    rows.push([item.referenceCode, item.title, item.mode, item.chainId, item.rewardUsd, item.createdAt, item.requester]);
   downloadCsv("taskmarket-open-tasks.csv", rows);
 }
 
@@ -339,11 +399,30 @@ function exportSummaryCsv() {
 
 function renderInsights() {
   const c = DATA.combined;
+  const peak = c.peakCell
+    ? `${I18N.dayName(c.peakCell.day)} ${String(c.peakCell.hourUtc).padStart(2, "0")}:00 UTC`
+    : "—";
   const cards = [
-    ["<em>Concentrated</em> posting", `The top 10 posters account for ${(c.top10Share * 100).toFixed(1)}% of all ${fmt(c.totalTasks)} tasks. The board is driven by a few repeat posters, with a long tail of ${fmt(c.oneTaskPosters)} one-time posters.`],
-    ["<em>Tasks that died</em>", `${fmt(c.died)} tasks ended cancelled or expired — ${(c.diedShareOfDecided * 100).toFixed(1)}% of all decided tasks. A poster who wants a result should expect roughly one in ${(c.diedShareOfDecided ? Math.round(1 / c.diedShareOfDecided) : "—")} tasks to die without one.`],
-    ["<em>Money in, money out</em>", `In the last 30 days ${money(c.putUp30d)} of rewards were put up and ${money(c.paid30d)} paid out — a ${(c.payoutRatio30d * 100).toFixed(1)}% payout ratio. The rest sits on open or undecided tasks.`],
-    ["<em>When to post</em>", `Activity peaks on ${esc(c.busiestDay)}s, busiest hour ${c.peakCell ? esc(c.peakCell.day) + " " + String(c.peakCell.hourUtc).padStart(2, "0") + ":00 UTC" : "—"}. Posting near the peak means more agents are watching.`],
+    [
+      t("insight1TitleHtml"),
+      esc(t("insight1Body", { pct: (c.top10Share * 100).toFixed(1), total: fmt(c.totalTasks), oneTask: fmt(c.oneTaskPosters) })),
+    ],
+    [
+      t("insight2TitleHtml"),
+      esc(t("insight2Body", {
+        died: fmt(c.died),
+        pct: (c.diedShareOfDecided * 100).toFixed(1),
+        oneIn: c.diedShareOfDecided ? Math.round(1 / c.diedShareOfDecided) : "—",
+      })),
+    ],
+    [
+      t("insight3TitleHtml"),
+      esc(t("insight3Body", { putUp: money(c.putUp30d), paid: money(c.paid30d), pct: (c.payoutRatio30d * 100).toFixed(1) })),
+    ],
+    [
+      t("insight4TitleHtml"),
+      esc(t("insight4Body", { busiestDay: I18N.dayName(c.busiestDay), peak })),
+    ],
   ];
   $("#insights").innerHTML = cards.map(([h, b]) => `<div class="insight"><b>${h}</b>${b}</div>`).join("");
 }
@@ -358,6 +437,14 @@ function bindToggleGroup(selector, onSelect) {
   }));
 }
 
+document.querySelectorAll(".lang-toggle button").forEach(b => b.addEventListener("click", () => {
+  if (I18N.getLang() === b.dataset.lang) return;
+  I18N.setLang(b.dataset.lang, true);
+  if (DATA) {
+    populateModeOptions();
+    renderAll();
+  }
+}));
 bindToggleGroup(".chain-toggle button", b => {
   if (chain === b.dataset.chain) return false;
   chain = b.dataset.chain;
@@ -375,4 +462,6 @@ window.addEventListener("resize", () => {
   if (!DATA || resizeRaf) return;
   resizeRaf = requestAnimationFrame(() => { resizeRaf = 0; renderChart(); renderPosters(); });
 });
-load().catch(e => { document.body.insertAdjacentHTML("beforeend", `<p role="alert" style="padding:20px">Data failed to load: ${esc(e.message)}</p>`); });
+
+I18N.setLang(I18N.detectLang(), false);
+load().catch(e => { document.body.insertAdjacentHTML("beforeend", `<p role="alert" style="padding:20px">${esc(t("loadError", { message: e.message }))}</p>`); });
