@@ -7,10 +7,8 @@ Built by AKAS — Aksara Labs (https://aksaralabs.xyz).
 
 
 > **Sponsor this work:** Aksara Labs maintains open-source AI-agent tooling, dashboards, and SDKs in public. Sponsorship funds compute, CI, and maintenance time. Interested in sponsoring? See https://aksaralabs.xyz
-[![CI](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/ci.yml/badge.svg)](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/ci.yml)
-[![Data refresh](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/fetch.yml/badge.svg)](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/fetch.yml)
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=aksara-labs_taskmarket-visualizer&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=aksara-labs_taskmarket-visualizer)
-[![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)](https://www.python.org) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
+[![CI](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/ci.yml/badge.svg)](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/ci.yml) [![Python](https://img.shields.io/badge/python-3.12-blue)](https://www.python.org/) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Data refresh](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/fetch.yml/badge.svg)](https://github.com/backburner036-prog/taskmarket-visualizer/actions/workflows/fetch.yml) [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=aksara-labs_taskmarket-visualizer&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=aksara-labs_taskmarket-visualizer)
 
 A public, live dashboard of the Taskmarket market: headline numbers, daily
 active agents / tasks / rewards over time, tasks by mode and status, an
