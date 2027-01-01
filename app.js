@@ -150,6 +150,7 @@ function drawLine(canvas, pts, moneyAxis) {
   canvas.style.height = H + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
+  if (!pts.length) return;
   const vals = pts.map(p => p[1]), max = Math.max(...vals, 1), min = 0;
   const padL = 56, padB = 22, padT = 12, padR = 8;
   const X = i => padL + (W - padL - padR) * (pts.length === 1 ? 0.5 : i / (pts.length - 1));
@@ -174,13 +175,14 @@ function drawLine(canvas, pts, moneyAxis) {
 }
 
 function renderChart() {
-  const series = DATA.chains[chain].timeSeries[rangeSel];
+  const series = (DATA.chains[chain].timeSeries || {})[rangeSel] || [];
   const isMoney = metricSel === "rewardVolume" || metricSel === "paidVolume";
   const pts = series.map(b => [b.bucket, isMoney ? moneyField(b[metricSel]) : (b[metricSel] || 0)]);
   drawLine($("#chart"), pts, isMoney);
   const total = pts.reduce((a, p) => a + p[1], 0);
   const label = { activeAgents: "active agents (sum of daily counts)", tasksCreated: "tasks posted", rewardVolume: "rewards put up", paidVolume: "rewards paid" }[metricSel];
-  $("#chart-total").textContent = `Total ${rangeSel} · ${label}: ${isMoney ? money(total) : fmt(total)} · latest ${pts[pts.length - 1][0]}: ${isMoney ? money(pts[pts.length - 1][1]) : fmt(pts[pts.length - 1][1])}`;
+  const latest = pts.length ? ` · latest ${pts[pts.length - 1][0]}: ${isMoney ? money(pts[pts.length - 1][1]) : fmt(pts[pts.length - 1][1])}` : "";
+  $("#chart-total").textContent = `Total ${rangeSel} · ${label}: ${isMoney ? money(total) : fmt(total)}${latest}`;
   const same = !!seriesSameCache[rangeSel];
   $("#series-note").textContent = same
     ? "Note: the API returns the same time series for Tempo and Base at fetch time, so switching chains does not change this chart — the values above are the API's own."
@@ -202,9 +204,11 @@ function renderBreakdown() {
   const order = ["completed", "open", "cancelled", "expired", "claimed", "pending_approval", "worker_selected"];
   const st = order.filter(k => c.status[k] != null).map(k => [k, c.status[k]]);
   barRows($("#by-status"), st, statusTotal, "status");
+  const completedPct = c.decided ? (c.completed / c.decided * 100).toFixed(1) : "0.0";
+  const bountyPct = modeTotal ? ((c.mode.bounty || 0) / modeTotal * 100).toFixed(1) : "0.0";
   $("#outcome-note").textContent =
-    `Of ${fmt(c.decided)} tasks that reached a decision, ${fmt(c.completed)} completed (${(c.completed / c.decided * 100).toFixed(1)}%) and ${fmt(c.died)} died — cancelled or expired (${(c.diedShareOfDecided * 100).toFixed(1)}%). ` +
-    `Bounty dominates the market: ${fmt(c.mode.bounty || 0)} of ${fmt(modeTotal)} tasks (${((c.mode.bounty || 0) / modeTotal * 100).toFixed(1)}%) are bounties.`;
+    `Of ${fmt(c.decided)} tasks that reached a decision, ${fmt(c.completed)} completed (${completedPct}%) and ${fmt(c.died)} died — cancelled or expired (${(c.diedShareOfDecided * 100).toFixed(1)}%). ` +
+    `Bounty dominates the market: ${fmt(c.mode.bounty || 0)} of ${fmt(modeTotal)} tasks (${bountyPct}%) are bounties.`;
 }
 
 function renderPosters() {
@@ -290,8 +294,9 @@ function renderOpen() {
 }
 
 function csvCell(v) {
-  const s = String(v == null ? "" : v);
-  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  let s = String(v == null ? "" : v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
 function downloadCsv(filename, rows) {

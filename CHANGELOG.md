@@ -46,6 +46,10 @@ Data-only refresh commits (`data: hourly refresh …`) are not listed.
 
 ### Fixed
 
+- Neutralized CSV formula injection (`=`, `+`, `-`, `@`, tab, CR) in `app.js`
+  exports, guarded empty time-series and zero-denominator breakdowns, aligned
+  `index.html` Methods copy with the PostHog/Sentry telemetry scripts, and
+  added `node --check app.js` to CI.
 - Accessibility improvements (`index.html`, `styles.css`, `app.js`): labels,
   color contrast, keyboard focus indicators, and zoom reflow (`efc2e55`).
 - Updated `actions/checkout` to `v7` in `.github/workflows/sonar.yml`

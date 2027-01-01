@@ -24,6 +24,8 @@ jobs:
           ruff format --check scripts tests examples
       - name: Compile Python sources
         run: python3 -m compileall -q scripts tests examples
+      - name: Check frontend JS syntax
+        run: node --check app.js
       - name: Run tests
         run: python3 -m unittest discover -s tests -v
       - name: Validate committed data snapshot
