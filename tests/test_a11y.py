@@ -1,9 +1,9 @@
 """Accessibility regression tests for index.html, styles.css, and app.js."""
 
-from html.parser import HTMLParser
-from pathlib import Path
 import re
 import unittest
+from html.parser import HTMLParser
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HTML = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -70,7 +70,7 @@ class TestLabelsAndSemantics(unittest.TestCase):
             self.assertEqual(divs[0].get("role"), "group")
             self.assertTrue(divs[0].get("aria-label"))
 
-    def test_buttons_have_explicit_type_and_toggle_buttons_have_aria_pressed(self) -> None:
+    def test_buttons_type_and_toggle_aria_pressed(self) -> None:
         buttons = [a for t, a in self.tags if t == "button"]
         self.assertTrue(buttons)
         for btn in buttons:
@@ -93,12 +93,16 @@ class TestLabelsAndSemantics(unittest.TestCase):
 
     def test_permalinks_have_unique_aria_labels(self) -> None:
         permalinks = [
-            a for t, a in self.tags if t == "a" and "permalink" in (a.get("class") or "").split()
+            a
+            for t, a in self.tags
+            if t == "a" and "permalink" in (a.get("class") or "").split()
         ]
         self.assertTrue(permalinks)
         labels = [a.get("aria-label") for a in permalinks]
         self.assertTrue(all(labels), "every permalink needs an aria-label")
-        self.assertEqual(len(labels), len(set(labels)), "permalink labels must be distinct")
+        self.assertEqual(
+            len(labels), len(set(labels)), "permalink labels must be distinct"
+        )
 
     def test_table_has_caption_and_column_headers(self) -> None:
         captions = [a for t, a in self.tags if t == "caption"]
@@ -119,13 +123,20 @@ class TestContrast(unittest.TestCase):
         self.assertGreaterEqual(_contrast_ratio(v["--salmon"], v["--panel"]), 4.5)
         # Active toggle button uses --ground text on --magenta fill
         self.assertGreaterEqual(_contrast_ratio(v["--ground"], v["--magenta"]), 4.5)
-        self.assertIn(
-            ".chain-toggle button.on,.seg button.on{background:var(--magenta);border-color:var(--magenta);color:var(--ground)}",
-            CSS,
+        active_rule = (
+            ".chain-toggle button.on,.seg button.on{"
+            "background:var(--magenta);"
+            "border-color:var(--magenta);"
+            "color:var(--ground)}"
         )
+        self.assertIn(active_rule, CSS)
         # Interactive control border meets WCAG 1.4.11 3:1 non-text contrast
-        self.assertGreaterEqual(_contrast_ratio(v["--control-border"], v["--panel"]), 3.0)
-        self.assertGreaterEqual(_contrast_ratio(v["--control-border"], v["--ground"]), 3.0)
+        self.assertGreaterEqual(
+            _contrast_ratio(v["--control-border"], v["--panel"]), 3.0
+        )
+        self.assertGreaterEqual(
+            _contrast_ratio(v["--control-border"], v["--ground"]), 3.0
+        )
 
 
 class TestKeyboardAndZoom(unittest.TestCase):
@@ -136,7 +147,9 @@ class TestKeyboardAndZoom(unittest.TestCase):
         self.assertIn("prefers-reduced-motion:reduce", CSS)
 
     def test_viewport_allows_zoom_and_nav_stays_visible(self) -> None:
-        self.assertNotRegex(HTML, r"user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0)?\b")
+        self.assertNotRegex(
+            HTML, r"user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0)?\b"
+        )
         self.assertNotRegex(CSS, r"\.nav\s*\{\s*display\s*:\s*none")
 
     def test_js_updates_aria_pressed_and_error_alert(self) -> None:
