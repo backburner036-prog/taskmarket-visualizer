@@ -10,6 +10,10 @@ Data-only refresh commits (`data: hourly refresh …`) are not listed.
 
 ### Added
 
+- Runnable Python stdlib examples in `examples/` (`market_summary.py`,
+  `open_tasks_cli.py`, `poster_concentration.py`, `offline_demo.py`) plus
+  `examples/README.md`, verified CLI commands in `README.md`, unit/CLI tests in
+  `tests/test_examples.py`, and CI lint/compile coverage for `examples/` (AKAS).
 - Ruff lint/format configuration (`pyproject.toml`) and CI check (`665f1f0`).
 - Additional unit tests covering `scripts/fetch.py` edge cases, retry backoff,
   and `scripts/make_og.py` font cache (`fb4a5f3`), plus accessibility tests

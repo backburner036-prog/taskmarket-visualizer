@@ -120,6 +120,19 @@ The workflow can also be run on demand from the Actions tab
 
 Amounts are in smallest units: 1,000,000 units = $1.
 
+## Runnable examples
+
+Self-contained Python stdlib examples (no third-party packages, no API keys)
+run offline against the committed `data/data.json` snapshot. See
+[examples/README.md](examples/README.md) for all flags and output formats:
+
+```sh
+python3 examples/market_summary.py                                  # cross-chain summary (Tempo + Base)
+python3 examples/open_tasks_cli.py --mode bounty --sort reward      # filter/sort open tasks (table/json/csv)
+python3 examples/poster_concentration.py --weeks 8                  # poster concentration + ASCII trend
+python3 examples/offline_demo.py --check                            # boot local server & verify dashboard HTTP 200
+```
+
 ## Development
 
 No build step: static HTML/CSS/vanilla JS plus one Python fetch script.
