@@ -10,9 +10,13 @@ Data-only refresh commits (`data: hourly refresh …`) are not listed.
 
 ### Added
 
+- Ruff lint/format configuration (`pyproject.toml`) and CI check (`665f1f0`).
+- Additional unit tests covering `scripts/fetch.py` edge cases, retry backoff,
+  and `scripts/make_og.py` font cache (`fb4a5f3`), plus accessibility tests
+  (`tests/test_a11y.py`) (`efc2e55`).
 - README onboarding: "What is Taskmarket?", "Note to AI agents", and a
   getting-started guide for humans and agents (#13, #14; commits `66aeaca`,
-  `0977df8`).
+  `0977df8`), plus aligned README badges (`1820cbe`).
 - Unit tests covering `scripts/fetch.py` `main()` guards and `scripts/make_og.py`
   Open Graph image generation (#12, commits `6020883`, `5fcd13d`).
 - SonarQube Cloud scan workflow (`.github/workflows/sonar.yml`),
@@ -35,6 +39,10 @@ Data-only refresh commits (`data: hourly refresh …`) are not listed.
 
 ### Fixed
 
+- Accessibility improvements (`index.html`, `styles.css`, `app.js`): labels,
+  color contrast, keyboard focus indicators, and zoom reflow (`efc2e55`).
+- Updated `actions/checkout` to `v7` in `.github/workflows/sonar.yml`
+  (`f6a1312`).
 - Isolated downloaded fonts in `scripts/make_og.py` into a private temporary
   directory that is cleaned up on exit (#9, commits `9ed1a5e`, `a562532`).
 - Fixed identical-expression assertion in `tests/test_make_og.py` (#10, commit

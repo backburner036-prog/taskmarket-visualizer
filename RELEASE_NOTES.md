@@ -8,6 +8,10 @@ commits (`data: hourly refresh ...`) are omitted.
 
 ### Highlights
 
+- **Accessibility & code quality (`efc2e55`, `665f1f0`, `f6a1312`, `1820cbe`):**
+  Improved labels, color contrast, keyboard focus, and zoom reflow; added Ruff
+  lint/format configuration and fixed lint warnings; updated
+  `actions/checkout` to `v7` in `sonar.yml`; aligned README badges.
 - **Security & reliability fixes (#9, #10):** `scripts/make_og.py` now uses a
   private temporary directory for downloaded fonts and cleans it up on exit
   (`9ed1a5e`, `a562532`). Fixed a redundant test assertion in
