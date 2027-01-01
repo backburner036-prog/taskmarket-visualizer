@@ -1,6 +1,7 @@
 /* Taskmarket live market visualizer — reads only data/data.json (fetched server-side hourly). */
 let DATA = null, chain = "4217", rangeSel = "30d", metricSel = "activeAgents";
 let openQuery = "", openMode = "", openSort = "newest";
+let openIndexed = [], seriesSameCache = {};
 const $ = s => document.querySelector(s);
 const fmt = n => (n == null ? "—" : Number(n).toLocaleString("en-US"));
 const money = n => "$" + fmt(Math.round(n));
@@ -18,8 +19,24 @@ function rel(iso) {
 }
 
 async function load() {
-  const r = await fetch("data/data.json", { cache: "no-store" });
+  const r = await fetch("data/data.json", { cache: "no-cache" });
   DATA = await r.json();
+  seriesSameCache = {};
+  for (const rng of Object.keys(DATA.chains["4217"].timeSeries || {})) {
+    seriesSameCache[rng] =
+      JSON.stringify(DATA.chains["4217"].timeSeries[rng]) ===
+      JSON.stringify((DATA.chains["8453"].timeSeries || {})[rng]);
+  }
+  openIndexed = (DATA.combined.newestOpen || []).map(t => ({
+    ...t,
+    _ts: Date.parse(t.createdAt) || 0,
+    _search: ((t.title || "") + "\0" + (t.referenceCode || "")).toLowerCase(),
+  }));
+  const modeSel = $("#open-mode");
+  const modes = [...new Set(openIndexed.map(t => t.mode).filter(Boolean))].sort();
+  modeSel.innerHTML = `<option value="">All modes</option>` +
+    modes.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+  openMode = "";
   renderAll();
 }
 
@@ -48,10 +65,17 @@ function renderAll() {
       ["Active wallets", fmt(s.activeWallets)],
     ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
   }
+  renderChainView();
+  renderFlow(); renderBreakdown(); renderPosters(); renderFeed(); renderOpen(); renderInsights();
+  $("#endpoints").innerHTML = d.endpoints.map(e => `<li>${e}</li>`).join("");
+  $("#methods-notes").textContent = d.notes;
+}
+
+function renderChainView() {
+  const d = DATA;
   $("#chain-note").textContent = chain === "4217"
     ? "Showing Tempo (OUSD). Breakdowns and time series returned by the API are identical for both chains at fetch time; the comparison above shows where the chains differ."
     : "Showing Base (USDC). Breakdowns and time series returned by the API are identical for both chains at fetch time; the comparison above shows where the chains differ.";
-  // headline cards for selected chain
   const s = d.chains[chain].marketStats;
   const cards = [
     [fmt(s.registeredWorkers), "Registered workers", "all time"],
@@ -63,9 +87,8 @@ function renderAll() {
   ];
   $("#headlines").innerHTML = cards.map(([v, l, sub]) =>
     `<div class="card"><div class="v">${v}</div><div class="l">${l}</div><div class="s">${sub}</div></div>`).join("");
-  renderFlow(); renderChart(); renderBreakdown(); renderPosters(); renderHeat(); renderFeed(); renderOpen(); renderInsights();
-  $("#endpoints").innerHTML = d.endpoints.map(e => `<li>${e}</li>`).join("");
-  $("#methods-notes").textContent = d.notes;
+  renderChart();
+  renderHeat();
 }
 
 function renderFlow() {
@@ -86,9 +109,16 @@ function renderFlow() {
 
 function drawLine(canvas, pts, moneyAxis) {
   const ctx = canvas.getContext("2d");
-  const W = canvas.clientWidth || canvas.parentElement.clientWidth, H = canvas.height;
+  if (!canvas.dataset.logicalHeight) {
+    canvas.dataset.logicalHeight = String(Number(canvas.getAttribute("height")) || 260);
+  }
+  const W = canvas.clientWidth || canvas.parentElement.clientWidth;
+  const H = Number(canvas.dataset.logicalHeight);
   const dpr = window.devicePixelRatio || 1;
-  canvas.width = W * dpr; canvas.height = H * dpr; ctx.scale(dpr, dpr);
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  canvas.style.height = H + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
   const vals = pts.map(p => p[1]), max = Math.max(...vals, 1), min = 0;
   const padL = 56, padB = 22, padT = 12, padR = 8;
@@ -121,7 +151,7 @@ function renderChart() {
   const total = pts.reduce((a, p) => a + p[1], 0);
   const label = { activeAgents: "active agents (sum of daily counts)", tasksCreated: "tasks posted", rewardVolume: "rewards put up", paidVolume: "rewards paid" }[metricSel];
   $("#chart-total").textContent = `Total ${rangeSel} · ${label}: ${isMoney ? money(total) : fmt(total)} · latest ${pts[pts.length - 1][0]}: ${isMoney ? money(pts[pts.length - 1][1]) : fmt(pts[pts.length - 1][1])}`;
-  const same = JSON.stringify(DATA.chains["4217"].timeSeries[rangeSel]) === JSON.stringify(DATA.chains["8453"].timeSeries[rangeSel]);
+  const same = !!seriesSameCache[rangeSel];
   $("#series-note").textContent = same
     ? "Note: the API returns the same time series for Tempo and Base at fetch time, so switching chains does not change this chart — the values above are the API's own."
     : "Time series as returned by the API for the selected chain.";
@@ -199,13 +229,11 @@ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<":
 
 function filteredOpen() {
   const q = openQuery.trim().toLowerCase();
-  const rows = (DATA.combined.newestOpen || []).filter(t =>
-    (!openMode || t.mode === openMode) &&
-    (!q || (t.title || "").toLowerCase().includes(q) ||
-      (t.referenceCode || "").toLowerCase().includes(q)));
+  const rows = openIndexed.filter(t =>
+    (!openMode || t.mode === openMode) && (!q || t._search.includes(q)));
   const by = {
-    "newest": (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
-    "oldest": (a, b) => new Date(a.createdAt) - new Date(b.createdAt),
+    "newest": (a, b) => b._ts - a._ts,
+    "oldest": (a, b) => a._ts - b._ts,
     "reward-desc": (a, b) => (b.rewardUsd || 0) - (a.rewardUsd || 0),
     "reward-asc": (a, b) => (a.rewardUsd || 0) - (b.rewardUsd || 0),
   };
@@ -213,14 +241,7 @@ function filteredOpen() {
 }
 
 function renderOpen() {
-  const all = DATA.combined.newestOpen || [];
-  const modeSel = $("#open-mode");
-  const modes = [...new Set(all.map(t => t.mode).filter(Boolean))].sort();
-  const current = modeSel.value;
-  modeSel.innerHTML = `<option value="">All modes</option>` +
-    modes.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
-  modeSel.value = modes.includes(current) ? current : "";
-  openMode = modeSel.value;
+  const all = openIndexed;
   const rows = filteredOpen();
   $("#open-count").textContent = rows.length === all.length
     ? `Showing all ${fmt(all.length)} open tasks from the last fetch.`
@@ -287,8 +308,9 @@ function renderInsights() {
 }
 
 document.querySelectorAll(".chain-toggle button").forEach(b => b.addEventListener("click", () => {
+  if (chain === b.dataset.chain) return;
   document.querySelectorAll(".chain-toggle button").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
-  b.classList.add("on"); b.setAttribute("aria-pressed", "true"); chain = b.dataset.chain; renderAll();
+  b.classList.add("on"); b.setAttribute("aria-pressed", "true"); chain = b.dataset.chain; if (DATA) renderChainView();
 }));
 document.querySelectorAll("#range-seg button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll("#range-seg button").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
@@ -303,5 +325,9 @@ $("#open-mode").addEventListener("change", e => { openMode = e.target.value; if 
 $("#open-sort").addEventListener("change", e => { openSort = e.target.value; if (DATA) renderOpen(); });
 $("#export-open").addEventListener("click", () => { if (DATA) exportOpenCsv(); });
 $("#export-summary").addEventListener("click", () => { if (DATA) exportSummaryCsv(); });
-window.addEventListener("resize", () => { if (DATA) { renderChart(); renderPosters(); } });
+let resizeRaf = 0;
+window.addEventListener("resize", () => {
+  if (!DATA || resizeRaf) return;
+  resizeRaf = requestAnimationFrame(() => { resizeRaf = 0; renderChart(); renderPosters(); });
+});
 load().catch(e => { document.body.insertAdjacentHTML("beforeend", `<p role="alert" style="padding:20px">Data failed to load: ${esc(e.message)}</p>`); });

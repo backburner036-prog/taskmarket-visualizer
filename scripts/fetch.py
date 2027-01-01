@@ -322,7 +322,7 @@ def main():
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w") as f:
-        json.dump(data, f)
+        json.dump(data, f, separators=(",", ":"))
     print(
         f"wrote {OUT} ({os.path.getsize(OUT)} bytes) fetchedAt={fetched_at}",
         file=sys.stderr,
