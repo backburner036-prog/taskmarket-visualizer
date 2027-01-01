@@ -18,9 +18,39 @@ function rel(iso) {
   return Math.floor(s / 86400) + "d ago";
 }
 
+async function fetchSnapshotWithRetry(url, maxAttempts = 3, baseDelayMs = 400) {
+  const attempts = Math.max(1, Math.min(maxAttempts, 3));
+  let lastErr;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const r = await fetch(url, { cache: "no-cache" });
+      if (!r.ok) {
+        const err = new Error(`HTTP ${r.status} loading ${url}`);
+        err.retryable = r.status === 429 || r.status >= 500;
+        throw err;
+      }
+      const payload = await r.json();
+      if (!payload || !payload.chains || !payload.combined) {
+        throw new Error(`Invalid snapshot shape from ${url}`);
+      }
+      return payload;
+    } catch (err) {
+      lastErr = err;
+      const retryable = err.retryable !== false;
+      if (!retryable || attempt >= attempts) {
+        console.error(`[taskmarket] failed to load ${url} after ${attempt}/${attempts} attempt(s):`, err);
+        throw err;
+      }
+      const delay = baseDelayMs * (2 ** (attempt - 1));
+      console.warn(`[taskmarket] retry ${attempt}/${attempts} for ${url} in ${delay}ms:`, err);
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+  throw lastErr;
+}
+
 async function load() {
-  const r = await fetch("data/data.json", { cache: "no-cache" });
-  DATA = await r.json();
+  DATA = await fetchSnapshotWithRetry("data/data.json");
   seriesSameCache = {};
   for (const rng of Object.keys(DATA.chains["4217"].timeSeries || {})) {
     seriesSameCache[rng] =

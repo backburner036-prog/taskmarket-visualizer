@@ -2,14 +2,20 @@
 """Render og.png (1200x630) from the fetched data — brand kit colours, live numbers."""
 
 import atexit
+import logging
 import os
 import shutil
 import tempfile
+import time
 
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _TMP = None
+MAX_FONT_RETRIES = 3
+FONT_RETRY_DELAY = 0.5
+
+logger = logging.getLogger("taskmarket.make_og")
 
 
 def font_dir():
@@ -32,15 +38,18 @@ def font(name, size):
     ):
         try:
             return ImageFont.truetype(p, size)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("font load fallback for %s (%s): %r", name, p, exc)
     return ImageFont.load_default()
 
 
-def ensure_fonts():
+def ensure_fonts(
+    *, max_attempts=MAX_FONT_RETRIES, base_delay=FONT_RETRY_DELAY, sleep_fn=time.sleep
+):
     tmp = font_dir()
     import urllib.request
 
+    attempts = max(1, min(int(max_attempts), MAX_FONT_RETRIES))
     base = "https://gist.githubusercontent.com/ponderingdemocritus/05b7371bb286ab09c9f3f26bc2af9636/raw/"
     for f in (
         "InstrumentSerif-Regular.ttf",
@@ -49,8 +58,40 @@ def ensure_fonts():
         "DepartureMono-Regular.otf",
     ):
         p = os.path.join(tmp, f)
-        if not os.path.exists(p):
-            urllib.request.urlretrieve(base + f, p)
+        if os.path.exists(p):
+            continue
+        part = p + ".part"
+        for attempt in range(1, attempts + 1):
+            try:
+                urllib.request.urlretrieve(base + f, part)
+                os.replace(part, p)
+                break
+            except Exception as exc:
+                if os.path.exists(part):
+                    try:
+                        os.remove(part)
+                    except OSError:
+                        pass
+                if attempt >= attempts:
+                    logger.error(
+                        "font download failed %d/%d for %s: %r",
+                        attempt,
+                        attempts,
+                        f,
+                        exc,
+                    )
+                    raise
+                delay = base_delay * (2 ** (attempt - 1))
+                logger.warning(
+                    "font download retry %d/%d for %s: %r (sleep %.2fs)",
+                    attempt,
+                    attempts,
+                    f,
+                    exc,
+                    delay,
+                )
+                if delay > 0:
+                    sleep_fn(delay)
 
 
 def fmt(n):
@@ -105,5 +146,16 @@ def build(data):
     d.text((56, 575), "taskmarket.dev", font=mono(24), fill=(217, 160, 151))
     d.text((880, 575), "data: api.taskmarket.dev", font=sans(20), fill=(176, 167, 157))
     out = os.path.join(ROOT, "og.png")
-    img.convert("RGB").save(out, quality=92)
+    tmp_out = out + ".tmp.png"
+    try:
+        img.convert("RGB").save(tmp_out, quality=92)
+        os.replace(tmp_out, out)
+    except Exception:
+        if os.path.exists(tmp_out):
+            try:
+                os.remove(tmp_out)
+            except OSError:
+                pass
+        raise
+    logger.info("wrote %s", out)
     print(f"wrote {out}")

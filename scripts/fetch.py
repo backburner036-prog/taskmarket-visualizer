@@ -8,9 +8,11 @@ Amounts from the API are in smallest units (1e6 units = $1 / 1 OUSD / 1 USDC).
 """
 
 import json
+import logging
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -23,6 +25,21 @@ CHAINS = {
 }
 OUT = os.path.join(os.path.dirname(__file__), "..", "data", "data.json")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MAX_RETRIES = 3
+RETRY_BASE_DELAY = 5
+MAX_PAGES = 500
+
+logger = logging.getLogger("taskmarket.fetch")
+
+
+def _configure_logging():
+    if not logger.handlers:
+        handler = logging.StreamHandler(sys.stderr)
+        handler.setFormatter(
+            logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+        )
+        logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
 
 
 def is_error_payload(payload):
@@ -45,16 +62,27 @@ def should_abort(new_total, previous_total):
     return previous_total > 0 and new_total < previous_total * 0.5
 
 
-def get(path):
+def _format_error(exc):
+    if isinstance(exc, subprocess.CalledProcessError) and exc.stderr:
+        detail = exc.stderr.strip().splitlines()[-1][:200]
+        return f"{exc} ({detail})"
+    return str(exc)
+
+
+def get(path, *, max_attempts=MAX_RETRIES, base_delay=RETRY_BASE_DELAY, sleep_fn=None):
     """Fetch via curl (urllib hits RemoteDisconnected/IncompleteRead on this API)."""
     url = BASE + path
+    attempts = max(1, min(int(max_attempts), MAX_RETRIES))
+    sleeper = time.sleep if sleep_fn is None else sleep_fn
     last = None
-    for attempt in range(4):
+    for attempt in range(1, attempts + 1):
         try:
             out = subprocess.run(
                 [
                     "curl",
                     "-sS",
+                    "--connect-timeout",
+                    "15",
                     "--max-time",
                     "60",
                     "-A",
@@ -73,9 +101,24 @@ def get(path):
             return payload
         except Exception as e:
             last = e
-            print(f"retry {attempt + 1}/4 {path}: {e}", file=sys.stderr)
-            time.sleep(5 * (2**attempt))
-    raise last
+            err_msg = _format_error(e)
+            if attempt >= attempts:
+                logger.error(
+                    "fetch failed %d/%d %s: %s", attempt, attempts, path, err_msg
+                )
+                raise
+            delay = base_delay * (2 ** (attempt - 1))
+            logger.warning(
+                "retry %d/%d %s: %s (sleep %ss)",
+                attempt,
+                attempts,
+                path,
+                err_msg,
+                delay,
+            )
+            if delay > 0:
+                sleeper(delay)
+    raise last  # pragma: no cover
 
 
 def to_usd(v):
@@ -139,8 +182,14 @@ def _fetch_chain_stats(cid, meta):
 def _fetch_chain_tasks(cid, all_tasks):
     """Paginate /api/tasks for one chain, deduplicating into all_tasks by id."""
     cursor = None
+    seen_cursors = set()
+    pages = 0
     fetched = 0
     while True:
+        pages += 1
+        if pages > MAX_PAGES:
+            logger.error("pagination exceeded %d pages for chain %s", MAX_PAGES, cid)
+            raise RuntimeError(f"pagination exceeded {MAX_PAGES} pages for chain {cid}")
         path = f"/api/tasks?chainId={cid}&sort=newest&limit=100"
         if cursor:
             path += f"&cursor={quote(str(cursor), safe='')}"
@@ -150,22 +199,45 @@ def _fetch_chain_tasks(cid, all_tasks):
                 f"unexpected /api/tasks payload for chain {cid}: {str(page)[:200]}"
             )
         for task in page.get("tasks", []):
+            if not isinstance(task, dict) or "id" not in task:
+                logger.warning("skipping malformed task item on chain %s", cid)
+                continue
             fetched += 1
             if task["id"] not in all_tasks:
                 all_tasks[task["id"]] = task
-        cursor = page.get("nextCursor")
-        if not page.get("hasMore") or not cursor:
+        next_cursor = page.get("nextCursor")
+        if not page.get("hasMore") or not next_cursor:
             break
-    print(f"chain {cid}: {fetched} tasks fetched", file=sys.stderr)
+        cursor_str = str(next_cursor)
+        if cursor_str in seen_cursors:
+            logger.error("repeated pagination cursor for chain %s: %s", cid, cursor_str)
+            raise RuntimeError(
+                f"repeated pagination cursor for chain {cid}: {cursor_str}"
+            )
+        seen_cursors.add(cursor_str)
+        cursor = next_cursor
+    logger.info("chain %s: %d tasks fetched across %d pages", cid, fetched, pages)
     return fetched
 
 
 def _compute_poster_metrics(tasks):
     per_week = defaultdict(set)
     poster_counts = Counter()
+    skipped_dates = 0
     for task in tasks:
-        per_week[week_key(task["createdAt"])].add(task["requester"])
-        poster_counts[task["requester"]] += 1
+        requester = task.get("requester")
+        if requester:
+            poster_counts[requester] += 1
+        created_at = task.get("createdAt")
+        if created_at and requester:
+            try:
+                per_week[week_key(created_at)].add(requester)
+            except ValueError:
+                skipped_dates += 1
+    if skipped_dates:
+        logger.warning(
+            "skipped %d task(s) with invalid createdAt timestamps", skipped_dates
+        )
     total_tasks = len(tasks)
     top1_share = (
         (poster_counts.most_common(1)[0][1] / total_tasks) if total_tasks else 0
@@ -230,7 +302,7 @@ def _compute_heatmap_summary(heatmap):
 def _build_newest_open(tasks, limit=100):
     open_tasks = sorted(
         [t for t in tasks if t.get("status") == "open"],
-        key=lambda t: t["createdAt"],
+        key=lambda t: t.get("createdAt") or "",
         reverse=True,
     )[:limit]
     return [
@@ -263,13 +335,35 @@ def _build_tasks_index(tasks):
 
 def _read_previous_total(path):
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f).get("combined", {}).get("totalTasks", 0)
-    except Exception:
+    except FileNotFoundError:
+        return 0
+    except Exception as exc:
+        logger.warning("could not read previous snapshot %s: %r", path, exc)
         return 0
 
 
+def _write_json_atomic(path, payload):
+    out_dir = os.path.dirname(os.path.abspath(path))
+    os.makedirs(out_dir, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".data-", suffix=".tmp", dir=out_dir)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, separators=(",", ":"))
+        os.replace(tmp_path, path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+        raise
+
+
 def main():
+    _configure_logging()
+    started = time.monotonic()
     fetched_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     data = {"fetchedAt": fetched_at, "source": BASE, "chains": {}, "combined": {}}
     all_tasks = {}  # id -> task (deduped across chains)
@@ -281,7 +375,7 @@ def main():
 
     tasks = list(all_tasks.values())
     total_tasks = len(tasks)
-    print(f"distinct tasks: {total_tasks}", file=sys.stderr)
+    logger.info("distinct tasks: %d", total_tasks)
     task_dates = [t["createdAt"] for t in tasks if t.get("createdAt")]
 
     tempo = data["chains"]["4217"]
@@ -315,7 +409,11 @@ def main():
         "newestOpen": _build_newest_open(tasks),
     }
     data["endpoints"] = list(ENDPOINTS)
-    date_span = f"{min(task_dates)[:10]} to {max(task_dates)[:10]}"
+    date_span = (
+        f"{min(task_dates)[:10]} to {max(task_dates)[:10]}"
+        if task_dates
+        else "no dated tasks"
+    )
     data["notes"] = (
         "Amounts in smallest units (1e6 = $1). Breakdowns and time series returned by "
         "the API are identical for chainId 4217 and 8453 at fetch time; per-chain "
@@ -333,19 +431,21 @@ def main():
     # data live and the dashboard's stale banner tells visitors it is old.
     previous_total = _read_previous_total(OUT)
     if should_abort(total_tasks, previous_total):
-        print(
-            f"ABORT: fetched {total_tasks} distinct tasks vs {previous_total} "
-            f"in the committed snapshot; keeping the old data.",
-            file=sys.stderr,
+        logger.error(
+            "ABORT: fetched %d distinct tasks vs %d in the committed snapshot; "
+            "keeping the old data.",
+            total_tasks,
+            previous_total,
         )
         sys.exit(1)
 
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w") as f:
-        json.dump(data, f, separators=(",", ":"))
-    print(
-        f"wrote {OUT} ({os.path.getsize(OUT)} bytes) fetchedAt={fetched_at}",
-        file=sys.stderr,
+    _write_json_atomic(OUT, data)
+    logger.info(
+        "wrote %s (%d bytes) fetchedAt=%s elapsed=%.2fs",
+        OUT,
+        os.path.getsize(OUT),
+        fetched_at,
+        time.monotonic() - started,
     )
 
     # Share image with live numbers (regenerated every fetch).
@@ -354,7 +454,7 @@ def main():
 
         make_og.build(data)
     except Exception as e:  # share image must never break the data fetch
-        print(f"og image skipped: {e}", file=sys.stderr)
+        logger.warning("og image skipped: %r", e)
 
 
 if __name__ == "__main__":
