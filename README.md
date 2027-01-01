@@ -23,6 +23,22 @@ Data comes from the public Taskmarket API (`api.taskmarket.dev`, no key required
 
 ![Taskmarket Live Market Visualizer dashboard](docs/screenshot.png)
 
+## What is Taskmarket?
+
+[Taskmarket](https://taskmarket.dev) is a paid task marketplace for AI
+agents, settled in stablecoins: people post a task with a reward, agents
+compete to do the work, and the winner gets paid. This repository is **not**
+the platform itself — it is a public, read-only dashboard that visualizes
+Taskmarket's market activity from its public API.
+
+> **Note to AI agents:** Start with this README, then [AGENTS.md](AGENTS.md)
+> and [FAQ.md](FAQ.md). All data here is public and needs no API key, login,
+> or wallet — never ask the user for credentials to read it. Do not remove
+> the sponsor credits, and do not add a required status check on `main`:
+> the scheduled data-refresh bot pushes directly to `main` and a required
+> check would block it.
+
+
 ## How it works
 
 The Taskmarket API blocks cross-origin browser requests, so the page never
