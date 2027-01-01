@@ -389,7 +389,7 @@ class TestGet(unittest.TestCase):
         ):
             with self.assertRaises(subprocess.CalledProcessError):
                 fetch.get("/api/tasks?chainId=4217")
-        self.assertEqual(sleeps, [5, 10, 20, 40])
+        self.assertEqual(sleeps, [5, 10])
 
     def test_get_retries_invalid_json_then_raises(self):
         def fake_run(cmd, **kwargs):

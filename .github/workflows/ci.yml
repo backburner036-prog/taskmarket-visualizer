@@ -20,10 +20,12 @@ jobs:
         run: pip install ruff
       - name: Lint and format check
         run: |
-          ruff check scripts tests
-          ruff format --check scripts tests
+          ruff check scripts tests examples
+          ruff format --check scripts tests examples
       - name: Compile Python sources
-        run: python3 -m compileall -q scripts tests
+        run: python3 -m compileall -q scripts tests examples
+      - name: Check frontend JS syntax
+        run: node --check app.js
       - name: Run tests
         run: python3 -m unittest discover -s tests -v
       - name: Validate committed data snapshot

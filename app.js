@@ -17,6 +17,37 @@ function rel(iso) {
   return t("relDayAgo", { n: Math.floor(s / 86400) });
 }
 
+async function fetchSnapshotWithRetry(url, maxAttempts = 3, baseDelayMs = 400) {
+  const attempts = Math.max(1, Math.min(maxAttempts, 3));
+  let lastErr;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const r = await fetch(url, { cache: "no-cache" });
+      if (r && r.ok === false) {
+        const err = new Error(`HTTP ${r.status} loading ${url}`);
+        err.retryable = r.status === 429 || r.status >= 500;
+        throw err;
+      }
+      const payload = await r.json();
+      if (!payload || !payload.chains || !payload.combined) {
+        throw new Error(`Invalid snapshot shape from ${url}`);
+      }
+      return payload;
+    } catch (err) {
+      lastErr = err;
+      const retryable = err.retryable !== false;
+      if (!retryable || attempt >= attempts) {
+        console.error(`[taskmarket] failed to load ${url} after ${attempt}/${attempts} attempt(s):`, err);
+        throw err;
+      }
+      const delay = baseDelayMs * (2 ** (attempt - 1));
+      console.warn(`[taskmarket] retry ${attempt}/${attempts} for ${url} in ${delay}ms:`, err);
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+  throw lastErr;
+}
+
 function populateModeOptions() {
   const modeSel = $("#open-mode");
   const prev = openMode;
@@ -31,8 +62,7 @@ function populateModeOptions() {
 }
 
 async function load() {
-  const r = await fetch("data/data.json", { cache: "no-cache" });
-  DATA = await r.json();
+  DATA = await fetchSnapshotWithRetry("data/data.json");
   seriesSameCache = {};
   for (const rng of Object.keys(DATA.chains["4217"].timeSeries || {})) {
     seriesSameCache[rng] =
@@ -128,6 +158,7 @@ function drawLine(canvas, pts, moneyAxis) {
   canvas.style.height = H + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
+  if (!pts.length) return;
   const vals = pts.map(p => p[1]), max = Math.max(...vals, 1), min = 0;
   const padL = 56, padB = 22, padT = 12, padR = 8;
   const X = i => padL + (W - padL - padR) * (pts.length === 1 ? 0.5 : i / (pts.length - 1));
@@ -151,7 +182,7 @@ function drawLine(canvas, pts, moneyAxis) {
 }
 
 function renderChart() {
-  const series = DATA.chains[chain].timeSeries[rangeSel];
+  const series = (DATA.chains[chain].timeSeries || {})[rangeSel] || [];
   const isMoney = metricSel === "rewardVolume" || metricSel === "paidVolume";
   const pts = series.map(b => [b.bucket, isMoney ? moneyField(b[metricSel]) : (b[metricSel] || 0)]);
   drawLine($("#chart"), pts, isMoney);
@@ -162,13 +193,20 @@ function renderChart() {
     rewardVolume: t("seriesLabelRewardVolume"),
     paidVolume: t("seriesLabelPaidVolume"),
   }[metricSel];
-  const rangeLabel = { "7d": t("range7d"), "30d": t("range30d"), "90d": t("range90d"), all: t("rangeAll") }[rangeSel] || rangeSel;
+  const rangeLabel = I18N.getLang() === "id"
+    ? ({ "7d": t("range7d"), "30d": t("range30d"), "90d": t("range90d"), all: t("rangeAll") }[rangeSel] || rangeSel)
+    : rangeSel;
+  const latest = pts.length
+    ? t("chartLatest", {
+        date: pts[pts.length - 1][0],
+        latest: isMoney ? money(pts[pts.length - 1][1]) : fmt(pts[pts.length - 1][1]),
+      })
+    : "";
   $("#chart-total").textContent = t("chartTotal", {
     range: rangeLabel,
     label,
     total: isMoney ? money(total) : fmt(total),
-    date: pts[pts.length - 1][0],
-    latest: isMoney ? money(pts[pts.length - 1][1]) : fmt(pts[pts.length - 1][1]),
+    latest,
   });
   const same = !!seriesSameCache[rangeSel];
   $("#series-note").textContent = same ? t("seriesNoteSame") : t("seriesNoteDistinct");
@@ -189,15 +227,17 @@ function renderBreakdown() {
   const order = ["completed", "open", "cancelled", "expired", "claimed", "pending_approval", "worker_selected"];
   const st = order.filter(k => c.status[k] != null).map(k => [k, c.status[k]]);
   barRows($("#by-status"), st, statusTotal, "status");
+  const completedPct = c.decided ? (c.completed / c.decided * 100).toFixed(1) : "0.0";
+  const bountyPct = modeTotal ? ((c.mode.bounty || 0) / modeTotal * 100).toFixed(1) : "0.0";
   $("#outcome-note").textContent = t("outcomeNote", {
     decided: fmt(c.decided),
     completed: fmt(c.completed),
-    completedPct: (c.completed / c.decided * 100).toFixed(1),
+    completedPct,
     died: fmt(c.died),
     diedPct: (c.diedShareOfDecided * 100).toFixed(1),
     bounty: fmt(c.mode.bounty || 0),
     total: fmt(modeTotal),
-    bountyPct: ((c.mode.bounty || 0) / modeTotal * 100).toFixed(1),
+    bountyPct,
   });
 }
 
@@ -294,6 +334,12 @@ function filteredOpen() {
   return rows.sort(by[openSort] || by.newest);
 }
 
+function chainLabel(chainId) {
+  if (chainId === 8453) return "Base";
+  if (chainId === 4217) return "Tempo";
+  return esc(chainId || "—");
+}
+
 function renderOpen() {
   const all = openIndexed;
   const rows = filteredOpen();
@@ -302,14 +348,15 @@ function renderOpen() {
     : t("openCountFiltered", { shown: fmt(rows.length), total: fmt(all.length) });
   $("#open-tasks tbody").innerHTML = rows.map(item => `
     <tr><td><span class="mono">${esc(item.referenceCode || "")}</span><br>${esc(item.title)}</td>
-    <td>${esc(item.mode || "")}</td><td>${item.chainId === 8453 ? "Base" : item.chainId === 4217 ? "Tempo" : esc(item.chainId || "—")}</td>
+    <td>${esc(item.mode || "")}</td><td>${chainLabel(item.chainId)}</td>
     <td>${money(item.rewardUsd)}</td><td>${rel(item.createdAt)}</td></tr>`).join("")
     || `<tr><td colspan="5">${esc(t("openEmpty"))}</td></tr>`;
 }
 
 function csvCell(v) {
-  const s = String(v == null ? "" : v);
-  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  let s = String(v == null ? "" : v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
 function downloadCsv(filename, rows) {
@@ -380,6 +427,16 @@ function renderInsights() {
   $("#insights").innerHTML = cards.map(([h, b]) => `<div class="insight"><b>${h}</b>${b}</div>`).join("");
 }
 
+function bindToggleGroup(selector, onSelect) {
+  const buttons = document.querySelectorAll(selector);
+  buttons.forEach(b => b.addEventListener("click", () => {
+    if (onSelect(b) === false) return;
+    buttons.forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
+    b.classList.add("on");
+    b.setAttribute("aria-pressed", "true");
+  }));
+}
+
 document.querySelectorAll(".lang-toggle button").forEach(b => b.addEventListener("click", () => {
   if (I18N.getLang() === b.dataset.lang) return;
   I18N.setLang(b.dataset.lang, true);
@@ -388,19 +445,13 @@ document.querySelectorAll(".lang-toggle button").forEach(b => b.addEventListener
     renderAll();
   }
 }));
-document.querySelectorAll(".chain-toggle button").forEach(b => b.addEventListener("click", () => {
-  if (chain === b.dataset.chain) return;
-  document.querySelectorAll(".chain-toggle button").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
-  b.classList.add("on"); b.setAttribute("aria-pressed", "true"); chain = b.dataset.chain; if (DATA) renderChainView();
-}));
-document.querySelectorAll("#range-seg button").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll("#range-seg button").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
-  b.classList.add("on"); b.setAttribute("aria-pressed", "true"); rangeSel = b.dataset.range; renderChart();
-}));
-document.querySelectorAll("#metric-seg button").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll("#metric-seg button").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
-  b.classList.add("on"); b.setAttribute("aria-pressed", "true"); metricSel = b.dataset.metric; renderChart();
-}));
+bindToggleGroup(".chain-toggle button", b => {
+  if (chain === b.dataset.chain) return false;
+  chain = b.dataset.chain;
+  if (DATA) renderChainView();
+});
+bindToggleGroup("#range-seg button", b => { rangeSel = b.dataset.range; renderChart(); });
+bindToggleGroup("#metric-seg button", b => { metricSel = b.dataset.metric; renderChart(); });
 $("#open-search").addEventListener("input", e => { openQuery = e.target.value; if (DATA) renderOpen(); });
 $("#open-mode").addEventListener("change", e => { openMode = e.target.value; if (DATA) renderOpen(); });
 $("#open-sort").addEventListener("change", e => { openSort = e.target.value; if (DATA) renderOpen(); });

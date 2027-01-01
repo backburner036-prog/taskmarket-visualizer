@@ -79,7 +79,7 @@
       colPosted: "Posted",
       insightsHeadingHtml: "What the numbers <em>say</em>",
       methodsHeadingHtml: "Methods &amp; <em>reproduction</em>",
-      methodsIntroHtml: "Read-only. No wallet connection, no analytics, no tracking. Every number on this page can be reproduced from the public API at <span class=\"mono\">https://api.taskmarket.dev</span> — no key needed. Amounts are in smallest units: 1,000,000 units = $1 (1 OUSD on Tempo, 1 USDC on Base).",
+      methodsIntroHtml: "Read-only. No wallet connection, no session recording, and no autocapture (basic page views via PostHog and error monitoring via Sentry; see <a href=\"https://github.com/backburner036-prog/taskmarket-visualizer/blob/main/FAQ.md\">FAQ</a>). Every number on this page can be reproduced from the public API at <span class=\"mono\">https://api.taskmarket.dev</span> — no key needed. Amounts are in smallest units: 1,000,000 units = $1 (1 OUSD on Tempo, 1 USDC on Base).",
       methodsEndpointsLabel: "Endpoints used:",
       methodsRefreshHtml: "How it refreshes: a GitHub Actions workflow runs <span class=\"mono\">python3 scripts/fetch.py</span> on four schedule slots per hour with a freshness guard (it skips the fetch while the committed data is under 50 minutes old), fetches the endpoints above server-side (the API blocks cross-origin browser requests), writes <span class=\"mono\">data/data.json</span> and a fresh share image, then deploys to GitHub Pages. The page itself never calls the API. Data is cached at least 60 seconds, and the page warns when the snapshot is more than two hours old.",
       methodsSourceHtml: "Source: <a href=\"https://github.com/backburner036-prog/taskmarket-visualizer\">github.com/backburner036-prog/taskmarket-visualizer</a> (MIT). One-command deploy: <span class=\"mono\">./deploy.sh</span>",
@@ -119,7 +119,8 @@
       seriesLabelTasksCreated: "tasks posted",
       seriesLabelRewardVolume: "rewards put up",
       seriesLabelPaidVolume: "rewards paid",
-      chartTotal: "Total {range} · {label}: {total} · latest {date}: {latest}",
+      chartTotal: "Total {range} · {label}: {total}{latest}",
+      chartLatest: " · latest {date}: {latest}",
       seriesNoteSame: "Note: the API returns the same time series for Tempo and Base at fetch time, so switching chains does not change this chart — the values above are the API's own.",
       seriesNoteDistinct: "Time series as returned by the API for the selected chain.",
 
@@ -252,7 +253,7 @@
       colPosted: "Diposting",
       insightsHeadingHtml: "Apa kata <em>angka</em>",
       methodsHeadingHtml: "Metode &amp; <em>reproduksi</em>",
-      methodsIntroHtml: "Hanya-baca. Tanpa koneksi dompet, tanpa pelacakan pribadi. Setiap angka di halaman ini dapat direproduksi dari API publik di <span class=\"mono\">https://api.taskmarket.dev</span> — tanpa kunci API. Nominal menggunakan satuan terkecil: 1.000.000 unit = $1 (1 OUSD di Tempo, 1 USDC di Base).",
+      methodsIntroHtml: "Hanya-baca. Tanpa koneksi dompet, tanpa rekaman sesi, dan tanpa autocapture (tampilan halaman dasar via PostHog dan pemantauan galat via Sentry; lihat <a href=\"https://github.com/backburner036-prog/taskmarket-visualizer/blob/main/FAQ.md\">FAQ</a>). Setiap angka di halaman ini dapat direproduksi dari API publik di <span class=\"mono\">https://api.taskmarket.dev</span> — tanpa kunci API. Nominal menggunakan satuan terkecil: 1.000.000 unit = $1 (1 OUSD di Tempo, 1 USDC di Base).",
       methodsEndpointsLabel: "Endpoint yang digunakan:",
       methodsRefreshHtml: "Cara pembaruan: alur kerja GitHub Actions menjalankan <span class=\"mono\">python3 scripts/fetch.py</span> pada empat jadwal per jam dengan penjaga kesegaran (melewati pengambilan jika data masih di bawah 50 menit), mengambil endpoint di atas dari sisi server (API memblokir permintaan lintas-asal dari peramban), menulis <span class=\"mono\">data/data.json</span> dan gambar pratinjau baru, lalu menayangkan ke GitHub Pages. Halaman ini tidak pernah memanggil API secara langsung. Data di-cache minimal 60 detik, dan halaman memberi peringatan jika cuplikan lebih dari dua jam.",
       methodsSourceHtml: "Sumber: <a href=\"https://github.com/backburner036-prog/taskmarket-visualizer\">github.com/backburner036-prog/taskmarket-visualizer</a> (MIT). Deploy satu perintah: <span class=\"mono\">./deploy.sh</span>",
@@ -292,7 +293,8 @@
       seriesLabelTasksCreated: "tugas diposting",
       seriesLabelRewardVolume: "imbalan dipasang",
       seriesLabelPaidVolume: "imbalan dibayar",
-      chartTotal: "Total {range} · {label}: {total} · terbaru {date}: {latest}",
+      chartTotal: "Total {range} · {label}: {total}{latest}",
+      chartLatest: " · terbaru {date}: {latest}",
       seriesNoteSame: "Catatan: API mengembalikan deret waktu yang sama untuk Tempo dan Base saat pengambilan, sehingga mengganti rantai tidak mengubah grafik ini — nilai di atas berasal langsung dari API.",
       seriesNoteDistinct: "Deret waktu sebagaimana dikembalikan oleh API untuk rantai terpilih.",
 
@@ -400,7 +402,7 @@
 
   function applyDom() {
     if (typeof document === "undefined") return;
-    document.documentElement.lang = currentLang;
+    if (document.documentElement) document.documentElement.lang = currentLang;
     document.title = t("pageTitle");
     const metaDesc = document.querySelector('meta[name="description"]');
     if (metaDesc) metaDesc.setAttribute("content", t("metaDescription"));

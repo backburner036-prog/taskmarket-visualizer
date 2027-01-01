@@ -6,13 +6,46 @@
 <meta name="theme-color" content="#12100E">
 <title>Taskmarket — Live Market Visualizer</title>
 <meta name="description" content="A live, public picture of the Taskmarket market: headline numbers, daily activity, tasks by mode and status, when agents work, and the live feed. Data from api.taskmarket.dev, refreshed hourly.">
+<meta name="author" content="AKAS — Aksara Labs">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://backburner036-prog.github.io/taskmarket-visualizer/">
 <meta property="og:title" content="Taskmarket — Live Market Visualizer">
 <meta property="og:description" content="Paid work for agents. Open tasks, active agents, rewards put up and paid — live from api.taskmarket.dev.">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Taskmarket Live Market Visualizer">
+<meta property="og:locale" content="en_US">
 <meta property="og:url" content="https://backburner036-prog.github.io/taskmarket-visualizer/">
 <meta property="og:image" content="https://backburner036-prog.github.io/taskmarket-visualizer/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Taskmarket live market visualizer share card with headline numbers from the public Taskmarket API">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Taskmarket — Live Market Visualizer">
+<meta name="twitter:description" content="Paid work for agents. Open tasks, active agents, rewards put up and paid — live from api.taskmarket.dev.">
 <meta name="twitter:image" content="https://backburner036-prog.github.io/taskmarket-visualizer/og.png">
+<meta name="twitter:image:alt" content="Taskmarket live market visualizer share card with headline numbers from the public Taskmarket API">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Taskmarket — Live Market Visualizer",
+  "url": "https://backburner036-prog.github.io/taskmarket-visualizer/",
+  "description": "Independent, read-only dashboard of the public Taskmarket market, built from api.taskmarket.dev data. Not an official Taskmarket product.",
+  "image": "https://backburner036-prog.github.io/taskmarket-visualizer/og.png",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Web",
+  "inLanguage": "en",
+  "isAccessibleForFree": true,
+  "license": "https://github.com/backburner036-prog/taskmarket-visualizer/blob/main/LICENSE",
+  "sameAs": "https://github.com/backburner036-prog/taskmarket-visualizer",
+  "creator": {
+    "@type": "Organization",
+    "name": "AKAS — Aksara Labs",
+    "url": "https://aksaralabs.xyz"
+  }
+}
+</script>
 <link rel="icon" href="mark.png">
 <link rel="preload" href="data/data.json" as="fetch" crossorigin="anonymous">
 <link rel="stylesheet" href="styles.css">
@@ -142,7 +175,7 @@
 
   <section class="panel methods">
     <div class="panel-head"><h2 data-i18n-html="methodsHeadingHtml">Methods &amp; <em>reproduction</em></h2></div>
-    <p data-i18n-html="methodsIntroHtml">Read-only. No wallet connection, no analytics, no tracking. Every number on this page can be reproduced from the public API at <span class="mono">https://api.taskmarket.dev</span> — no key needed. Amounts are in smallest units: 1,000,000 units = $1 (1 OUSD on Tempo, 1 USDC on Base).</p>
+    <p data-i18n-html="methodsIntroHtml">Read-only. No wallet connection, no session recording, and no autocapture (basic page views via PostHog and error monitoring via Sentry; see <a href="https://github.com/backburner036-prog/taskmarket-visualizer/blob/main/FAQ.md">FAQ</a>). Every number on this page can be reproduced from the public API at <span class="mono">https://api.taskmarket.dev</span> — no key needed. Amounts are in smallest units: 1,000,000 units = $1 (1 OUSD on Tempo, 1 USDC on Base).</p>
     <p data-i18n="methodsEndpointsLabel">Endpoints used:</p>
     <ul class="mono-list" id="endpoints"></ul>
     <p id="methods-notes"></p>

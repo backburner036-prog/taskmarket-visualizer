@@ -10,6 +10,13 @@ Data-only refresh commits (`data: hourly refresh …`) are not listed.
 
 ### Added
 
+- SEO metadata in `index.html`: canonical URL, author, robots, complete Open
+  Graph and Twitter card fields, and schema.org JSON-LD, covered by
+  `tests/test_seo.py` together with `robots.txt` and `sitemap.xml`.
+- Runnable Python stdlib examples in `examples/` (`market_summary.py`,
+  `open_tasks_cli.py`, `poster_concentration.py`, `offline_demo.py`) plus
+  `examples/README.md`, verified CLI commands in `README.md`, unit/CLI tests in
+  `tests/test_examples.py`, and CI lint/compile coverage for `examples/` (AKAS).
 - Ruff lint/format configuration (`pyproject.toml`) and CI check (`665f1f0`).
 - Additional unit tests covering `scripts/fetch.py` edge cases, retry backoff,
   and `scripts/make_og.py` font cache (`fb4a5f3`), plus accessibility tests
@@ -39,6 +46,10 @@ Data-only refresh commits (`data: hourly refresh …`) are not listed.
 
 ### Fixed
 
+- Neutralized CSV formula injection (`=`, `+`, `-`, `@`, tab, CR) in `app.js`
+  exports, guarded empty time-series and zero-denominator breakdowns, aligned
+  `index.html` Methods copy with the PostHog/Sentry telemetry scripts, and
+  added `node --check app.js` to CI.
 - Accessibility improvements (`index.html`, `styles.css`, `app.js`): labels,
   color contrast, keyboard focus indicators, and zoom reflow (`efc2e55`).
 - Updated `actions/checkout` to `v7` in `.github/workflows/sonar.yml`
