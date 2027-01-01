@@ -67,9 +67,6 @@ class TestFontDir(unittest.TestCase):
                 name)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class _FakeImage:
     def __init__(self, size=(1200, 630)):
@@ -163,3 +160,7 @@ class TestBuild(unittest.TestCase):
                                   lambda name, size: (name, size)):
             make_og.build(data)
             self.assertTrue(os.path.exists(os.path.join(tmp, "og.png")))
+
+
+if __name__ == "__main__":
+    unittest.main()
